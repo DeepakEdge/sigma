@@ -1421,8 +1421,13 @@ function initBuilder(){
     document.getElementById("save-modal").classList.remove("show");renderSaved();});
   function renderSaved(){
     var all=[];try{all=JSON.parse(localStorage.getItem("sigma-builder-saved")||"[]");}catch(e){}
-    document.getElementById("b-saved-list").innerHTML=all.map(function(x,i){
-      return '<button type="button" class="reset-btn" data-saved="'+i+'" title="Load saved strategy">'+x.name+"</button>";}).join("");
+    document.getElementById("b-saved-list").innerHTML=(all.length?'<span style="align-self:center;color:#5b6b7c;font-size:13px;font-weight:600">Saved:</span>':"")+all.map(function(x,i){
+      return '<span style="display:inline-flex;gap:2px"><button type="button" class="reset-btn" data-saved="'+i+'" title="Load saved strategy">'+x.name+'</button><button type="button" class="reset-btn" data-del="'+i+'" title="Delete saved strategy" style="padding:0 7px;color:#b91c1c">×</button></span>';}).join("");
+    document.querySelectorAll("[data-del]").forEach(function(el){
+      el.addEventListener("click",function(){
+        var a=[];try{a=JSON.parse(localStorage.getItem("sigma-builder-saved")||"[]");}catch(e){}
+        a.splice(+this.getAttribute("data-del"),1);
+        localStorage.setItem("sigma-builder-saved",JSON.stringify(a));renderSaved();});});
     document.querySelectorAll("[data-saved]").forEach(function(el){
       el.addEventListener("click",function(){
         var x=all[+this.getAttribute("data-saved")];
