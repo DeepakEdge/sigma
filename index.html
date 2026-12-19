@@ -1202,6 +1202,15 @@ function drawBuilder(rerenderLegs){
   };
   cv.onmouseleave=function(){var c3=cv.getContext("2d");c3.save();c3.setTransform(1,0,0,1,0,0);
     c3.clearRect(0,0,cv.width,cv.height);if(drawBuilder._cache)c3.drawImage(drawBuilder._cache,0,0);c3.restore();};
+  cv.onwheel=function(ev){ev.preventDefault();
+    if(cv._wraf)return;var dy=ev.deltaY,mx=ev.clientX-cv.getBoundingClientRect().left;
+    cv._wraf=requestAnimationFrame(function(){cv._wraf=null;
+      var cur=bZoom||[lo,hi],span=cur[1]-cur[0],f=dy<0?0.82:1.22;
+      var c=cur[0]+(mx-L)/pw*span,nspan=Math.max(span*f,(hi-lo)*0.02);
+      if(nspan>=(hi-lo)*1.6){bZoom=null;}else bZoom=[c-(c-cur[0])*nspan/span,c+(cur[1]-c)*nspan/span];
+      drawBuilder(false);});};
+  cv.ondblclick=function(){bZoom=null;drawBuilder(false);};
+  cv.style.touchAction="none";cv.style.cursor="crosshair";
   cv.onmousedown=function(ev){cv._dragX=ev.clientX;};
   cv.onmouseup=function(ev){
     if(cv._dragX==null)return;
@@ -1634,7 +1643,7 @@ loadData(); loadTrades();
 :root{--ux-ease:cubic-bezier(.22,.61,.36,1)}
 html{scroll-behavior:smooth}
 body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-*{transition:background-color .18s var(--ux-ease),border-color .18s var(--ux-ease),box-shadow .18s var(--ux-ease),transform .18s var(--ux-ease),opacity .18s var(--ux-ease)}
+button,a,input,select,.dep-card{transition:background-color .18s var(--ux-ease),border-color .18s var(--ux-ease),box-shadow .18s var(--ux-ease),transform .18s var(--ux-ease)} canvas{transition:none!important}
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 button:active{transform:scale(.97)}
