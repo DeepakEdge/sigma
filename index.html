@@ -1256,10 +1256,22 @@ function renderStats(xs,ys){
   bLegs.forEach(function(l){if(!l.on||l.closed)return;
     if(l.typ==="FUT"){margin+=0.113*l.prem*r.lot*l.lots;return;}
     if(l.side==="BUY"){margin+=l.prem*r.lot*l.lots;return;}
-    var found=null;
+    var pts=[];
     for(var n=1;n<=3;n++){var s2=r.sigmas[n]&&r.sigmas[n][l.typ];
-      if(s2&&!s2.none&&s2.strike===l.strike&&s2.margin)found=s2.margin;}
-    margin+=found?found*l.lots:(l.prem*r.lot*l.lots*8);});
+      if(s2&&!s2.none&&s2.strike&&s2.margin)pts.push([s2.strike,s2.margin]);}
+    var est=null;
+    if(pts.length){
+      pts.sort(function(a,b){return a[0]-b[0];});
+      if(l.strike<=pts[0][0])est=pts[0][1];
+      else if(l.strike>=pts[pts.length-1][0])est=pts[pts.length-1][1];
+      else for(var i=0;i<pts.length-1;i++){
+        if(l.strike>=pts[i][0]&&l.strike<=pts[i+1][0]){
+          var f=(l.strike-pts[i][0])/Math.max(pts[i+1][0]-pts[i][0],1);
+          est=pts[i][1]+f*(pts[i+1][1]-pts[i][1]);break;}}
+      /* ITM premium is mostly intrinsic: SPAN never exceeds ~2x ATM margin */
+      est=Math.min(est,pts.reduce(function(a,x){return Math.max(a,x[1]);},0)*1.6);
+    }
+    margin+=(est||l.prem*r.lot)*l.lots;});
   function amt(v){return "₹ "+(v>=0?"+":"-")+Math.abs(Math.round(v)).toLocaleString("en-IN");}
   function pct(v){return margin>0?" ("+(v/margin*100).toFixed(2)+"%)":"";}
   var rr=(!undefP&&!undefL&&maxP>0&&maxL<0)?"1:"+(Math.abs(maxL)/maxP).toFixed(2):"NA";
