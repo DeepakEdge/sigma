@@ -1763,8 +1763,8 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
   function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
   function save(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
   var saveBtn=document.getElementById('b-save');
-  if(saveBtn){saveBtn.style.display='';saveBtn.textContent='DEPLOY STRATEGY';
-    saveBtn.style.background='#0b6e4f';saveBtn.title='Deploy current Builder legs and track live P&L';
+  if(saveBtn){saveBtn.style.display='';saveBtn.textContent='🚀 Deploy Strategy';
+    saveBtn.style.cssText='background:linear-gradient(135deg,#0b6e4f,#0e9f6e);color:#fff;border:0;border-radius:999px;padding:11px 28px;font-weight:800;letter-spacing:.04em;box-shadow:0 6px 18px rgba(11,110,79,.35);cursor:pointer';saveBtn.title='Deploy current Builder legs and track live P&L';
     saveBtn.onclick=function(ev){ev.stopImmediatePropagation();deploy();};
   }
   var panel=document.createElement('div');panel.id='deploy-panel';
