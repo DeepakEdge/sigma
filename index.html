@@ -1727,5 +1727,86 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
   setTimeout(decorate,1200);
 })();
 </script>
+<style id="sigma-deploy-css">
+#deploy-panel{margin:14px 8px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px 16px;box-shadow:0 8px 24px rgba(15,23,42,.06)}
+#deploy-panel h3{margin:0;color:#16324a}
+.dep-card{border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-top:10px}
+.dep-pnl{font-size:20px;font-weight:800}
+.dep-pos{color:#166534}.dep-neg{color:#b91c1c}
+.dep-leg{font-size:13px;color:#41556b}
+</style>
+<script id="sigma-deploy-js">
+(function(){
+  var KEY='sigma-deployed';
+  function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
+  function save(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+  var saveBtn=document.getElementById('b-save');
+  if(saveBtn){saveBtn.style.display='';saveBtn.textContent='DEPLOY STRATEGY';
+    saveBtn.style.background='#0b6e4f';saveBtn.title='Deploy current Builder legs and track live P&L';
+    saveBtn.onclick=function(ev){ev.stopImmediatePropagation();deploy();};
+  }
+  var panel=document.createElement('div');panel.id='deploy-panel';
+  panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'+
+    '<h3>My Deployed Strategies — live P&amp;L</h3>'+
+    '<button type="button" class="reset-btn" id="dep-refresh">↻ Refresh P&amp;L</button></div>'+
+    '<div id="dep-total" style="margin-top:6px;font-weight:700"></div><div id="dep-list"></div>'+
+    '<p style="color:#71808f;font-size:12px;margin:10px 0 0">Build legs above, tap DEPLOY STRATEGY — entry premiums lock in. P&amp;L marks to live chain premiums (refreshes with Sigma data, every 10 min in market hours). Stored in this browser.</p>';
+  var tab=document.getElementById('tab-builder');
+  if(tab)tab.appendChild(panel);
+  function deploy(){
+    if(typeof bLegs==='undefined'||!bLegs.length){alert('Add at least one leg first, then deploy.');return;}
+    var r=(typeof bRow==='function')?bRow():null;
+    var sym=document.getElementById('b-sym').value;
+    var name=prompt('Name this deployed strategy:',sym+' '+new Date().toLocaleDateString('en-IN'));
+    if(name===null)return;
+    var a=load();
+    a.push({name:name||sym,sym:sym,lot:r?r.lot:1,expiry:r?r.expiry:'',
+      deployedAt:new Date().toLocaleString('en-IN'),
+      legs:bLegs.filter(function(l){return l.on!==false}).map(function(l){
+        return {side:l.side,typ:l.typ,strike:l.strike,prem:l.prem,lots:l.lots};}),
+      status:'open'});
+    save(a);render();if(window.uxToast)uxToast('Strategy deployed — tracking P&L below');
+    panel.scrollIntoView({behavior:'smooth'});
+  }
+  function fmt(n){return (n>=0?'+₹':'−₹')+Math.abs(Math.round(n)).toLocaleString('en-IN')}
+  function render(chain){
+    var a=load(),list=document.getElementById('dep-list'),tot=document.getElementById('dep-total');
+    if(!a.length){list.innerHTML='<p style="color:#5b6b7c">No deployed strategies yet.</p>';tot.textContent='';return;}
+    var grand=0;
+    list.innerHTML=a.map(function(d,i){
+      var pnl=0,known=true,legsHtml=d.legs.map(function(l){
+        var cur=null;
+        if(chain&&chain[d.sym]){var row=chain[d.sym].rows.find(function(x){return x.k===l.strike});
+          if(row){var o=l.typ==='CE'?row.ce:row.pe;if(o&&o.ltp>0)cur=o.ltp;}}
+        if(cur===null){known=false;cur=l.prem;}
+        var lp=(l.side==='SELL'?1:-1)*(l.prem-cur)*d.lot*l.lots;pnl+=lp;
+        return '<div class="dep-leg">'+l.side+' '+l.lots+'x '+l.strike+l.typ+' @ ₹'+l.prem+
+          ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b></div>';
+      }).join('');
+      if(d.status==='open')grand+=pnl;
+      return '<div class="dep-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'+
+        '<b>'+d.name+'</b><span class="dep-pnl '+(pnl>=0?'dep-pos':'dep-neg')+'">'+fmt(pnl)+
+        (d.status==='closed'?' (closed)':'')+'</span></div>'+
+        '<div class="dep-leg">Deployed '+d.deployedAt+' · expiry '+d.expiry+' · lot '+d.lot+(known?'':' · some legs at entry (no live quote)')+'</div>'+
+        legsHtml+
+        '<div style="margin-top:8px;display:flex;gap:8px">'+
+        (d.status==='open'?'<button type="button" class="reset-btn" data-dep-close="'+i+'">Close / Exit</button>':'')+
+        '<button type="button" class="reset-btn" data-dep-del="'+i+'" style="color:#b91c1c">Delete</button></div></div>';
+    }).join('');
+    tot.innerHTML='Total open P&amp;L: <span class="'+(grand>=0?'dep-pos':'dep-neg')+'">'+fmt(grand)+'</span>';
+    list.querySelectorAll('[data-dep-del]').forEach(function(b){b.onclick=function(){
+      var a2=load();a2.splice(+b.getAttribute('data-dep-del'),1);save(a2);refresh();};});
+    list.querySelectorAll('[data-dep-close]').forEach(function(b){b.onclick=function(){
+      var a2=load();a2[+b.getAttribute('data-dep-close')].status='closed';save(a2);refresh();};});
+  }
+  function refresh(){
+    fetch('chain.json?t='+Date.now()).then(function(r){return r.json()})
+      .then(function(j){render(j.chains||{})}).catch(function(){render(null)});
+  }
+  document.getElementById('dep-refresh').onclick=refresh;
+  render(null);refresh();
+  setInterval(refresh,600000);
+})();
+</script>
 </body>
 </html>
