@@ -1102,7 +1102,7 @@ function drawBuilder(rerenderLegs){
   var spot=scenSpot(),baseSpot=r.spot;
   var sigMove0=baseSpot*(r.atm_iv/100)*Math.sqrt(Math.max(r.dte,1)/365);
   var range=Math.max(baseSpot*0.12,sigMove0*3.4);
-  var lo=bZoom?bZoom[0]:baseSpot-range,hi=bZoom?bZoom[1]:baseSpot+range,N=320,xs=[],ys=[],yt=[];
+  var lo=bZoom?bZoom[0]:baseSpot-range,hi=bZoom?bZoom[1]:baseSpot+range,N=220,xs=[],ys=[],yt=[];
   if(!bLegs.some(function(l){return l.on&&!l.closed;})){
     var cv0=document.getElementById("payoff"),c0=cv0.getContext("2d");
     var dpr0=window.devicePixelRatio||1,W0=cv0.clientWidth||900;
@@ -1165,14 +1165,26 @@ function drawBuilder(rerenderLegs){
   c.beginPath();c.moveTo(X(spot),Tp);c.lineTo(X(spot),H-B);c.stroke();c.setLineDash([]);
   c.fillStyle="#14713c";c.textAlign="center";c.font="bold 11.5px Segoe UI,system-ui";
   c.fillText(spot.toLocaleString("en-IN",{maximumFractionDigits:2}),X(spot),Tp+14);
-  /* hover */
+  /* cache base chart for lag-free hover (20 Dec) */
+  var cache=document.createElement("canvas");cache.width=cv.width;cache.height=cv.height;
+  cache.getContext("2d").drawImage(cv,0,0);drawBuilder._cache=cache;
+  drawBuilder._geom={lo:lo,hi:hi,L:L,pw:pw,Tp:Tp,H:H,B:B,W:W,baseSpot:baseSpot,X:X};
+  /* hover: blit cached chart + tooltip only, via rAF — no recompute */
   cv.onmousemove=function(ev){
+    if(drawBuilder._raf)return;
+    drawBuilder._raf=requestAnimationFrame(function(){drawBuilder._raf=null;hoverDraw(ev);});
+  };
+  function hoverDraw(ev){
     var rect=cv.getBoundingClientRect();
     var mx=ev.clientX-rect.left;
     var S=lo+(mx-L)/pw*(hi-lo);
     if(S<lo||S>hi)return;
-    drawBuilder._hover=S;drawBuilder(false);
-    var c2=cv.getContext("2d");c2.scale(1,1);
+    drawBuilder._hover=S;
+    var c2=cv.getContext("2d");
+    c2.save();c2.setTransform(1,0,0,1,0,0);
+    c2.clearRect(0,0,cv.width,cv.height);
+    if(drawBuilder._cache)c2.drawImage(drawBuilder._cache,0,0);
+    c2.restore();
     var nd=+document.getElementById("s-days").value||0;
     var t1="t+"+nd+" P&L "+inr(payoffAt(S,false));
     var t2="Expiry P&L "+inr(payoffAt(S,true));
@@ -1188,7 +1200,8 @@ function drawBuilder(rerenderLegs){
     c2.strokeStyle="#94a3b8";c2.setLineDash([4,4]);
     c2.beginPath();c2.moveTo(X(S),Tp);c2.lineTo(X(S),H-B);c2.stroke();c2.setLineDash([]);
   };
-  cv.onmouseleave=function(){drawBuilder(false);};
+  cv.onmouseleave=function(){var c3=cv.getContext("2d");c3.save();c3.setTransform(1,0,0,1,0,0);
+    c3.clearRect(0,0,cv.width,cv.height);if(drawBuilder._cache)c3.drawImage(drawBuilder._cache,0,0);c3.restore();};
   cv.onmousedown=function(ev){cv._dragX=ev.clientX;};
   cv.onmouseup=function(ev){
     if(cv._dragX==null)return;
