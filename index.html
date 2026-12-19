@@ -805,7 +805,59 @@ function exportExcel(){
   var html="<html><head><meta charset='utf-8'></head><body><table border='1'>"+
     rows.map(function(r,i){return "<tr>"+r.map(function(c){
       return (i===0?"<th>":"<td>")+esc(c==null?"":c)+(i===0?"</th>":"</td>");}).join("")+"</tr>";}).join("")+
-    "</table></body></html>";
+    "</table>
+<style id="sigma-ux-polish">
+:root{--ux-ease:cubic-bezier(.22,.61,.36,1)}
+html{scroll-behavior:smooth}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+*{transition:background-color .18s var(--ux-ease),border-color .18s var(--ux-ease),box-shadow .18s var(--ux-ease),transform .18s var(--ux-ease),opacity .18s var(--ux-ease)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px;border-radius:6px}
+table{font-variant-numeric:tabular-nums}
+tbody tr:hover{filter:brightness(.985)}
+#tab-calc,#tab-dummy,#tab-builder{animation:uxFade .28s var(--ux-ease)}
+@keyframes uxFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#refresh-btn.spinning svg,#refresh-btn.spinning{animation:uxPulse 1s ease-in-out infinite}
+@keyframes uxPulse{0%,100%{opacity:1}50%{opacity:.55}}
+#ux-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;z-index:9999;transition:all .3s var(--ux-ease)}
+#ux-toast.show{opacity:1;transform:translate(-50%,0)}
+#ux-top{position:fixed;right:18px;bottom:18px;width:42px;height:42px;border-radius:50%;border:1px solid #d1d5db;background:#fff;color:#111827;box-shadow:0 6px 20px rgba(0,0,0,.15);opacity:0;pointer-events:none;z-index:9998;font-size:18px}
+#ux-top.show{opacity:1;pointer-events:auto}
+#ux-top:hover{transform:translateY(-2px)}
+.ux-kbd{display:inline-block;padding:0 5px;border:1px solid #d1d5db;border-bottom-width:2px;border-radius:4px;background:#f9fafb;font-size:11px;color:#6b7280;margin-left:6px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media (max-width:640px){button,input,select{min-height:40px}}
+</style>
+<div id="ux-toast" role="status" aria-live="polite"></div>
+<button id="ux-top" aria-label="Back to top" title="Back to top">↑</button>
+<script id="sigma-ux-js">
+(function(){
+  var toast=document.getElementById('ux-toast'),tt;
+  window.uxToast=function(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show')},2600)};
+  var topBtn=document.getElementById('ux-top');
+  addEventListener('scroll',function(){topBtn.classList.toggle('show',scrollY>600)},{passive:true});
+  topBtn.onclick=function(){scrollTo({top:0,behavior:'smooth'})};
+  var q=document.getElementById('q');
+  if(q&&!q.placeholder.includes('/'))q.placeholder=q.placeholder+'  ( press / )';
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target.tagName||'').toLowerCase();
+    if(tag==='input'||tag==='textarea'||tag==='select'||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='/'&&q){e.preventDefault();q.focus();q.select()}
+    var tabs={1:'tabbtn-calc',2:'tabbtn-dummy',3:'tabbtn-builder'};
+    if(tabs[e.key]){var b=document.getElementById(tabs[e.key]);if(b){b.click();uxToast(b.textContent.trim())}}
+    if(e.key.toLowerCase()==='r'){var r=document.getElementById('refresh-btn');if(r)r.click()}
+  });
+  var rb=document.getElementById('refresh-btn');
+  if(rb)rb.addEventListener('click',function(){rb.classList.add('spinning');setTimeout(function(){rb.classList.remove('spinning');uxToast('Data refreshed')},1800)});
+  ['tabbtn-calc','tabbtn-dummy','tabbtn-builder'].forEach(function(id,i){
+    var b=document.getElementById(id);
+    if(b&&!b.querySelector('.ux-kbd')){var k=document.createElement('span');k.className='ux-kbd';k.textContent=i+1;b.appendChild(k)}
+  });
+})();
+</script>
+</body></html>";
   download("sigma-dummy-trades.xls",html,"application/vnd.ms-excel;charset=utf-8");
 }
 document.getElementById("export-csv").addEventListener("click",exportCSV);
@@ -1609,6 +1661,58 @@ loadData(); loadTrades();
         window.location.reload();
       }
     }, 350);
+  });
+})();
+</script>
+
+<style id="sigma-ux-polish">
+:root{--ux-ease:cubic-bezier(.22,.61,.36,1)}
+html{scroll-behavior:smooth}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+*{transition:background-color .18s var(--ux-ease),border-color .18s var(--ux-ease),box-shadow .18s var(--ux-ease),transform .18s var(--ux-ease),opacity .18s var(--ux-ease)}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px;border-radius:6px}
+table{font-variant-numeric:tabular-nums}
+tbody tr:hover{filter:brightness(.985)}
+#tab-calc,#tab-dummy,#tab-builder{animation:uxFade .28s var(--ux-ease)}
+@keyframes uxFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+#refresh-btn.spinning svg,#refresh-btn.spinning{animation:uxPulse 1s ease-in-out infinite}
+@keyframes uxPulse{0%,100%{opacity:1}50%{opacity:.55}}
+#ux-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:#111827;color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;pointer-events:none;z-index:9999;transition:all .3s var(--ux-ease)}
+#ux-toast.show{opacity:1;transform:translate(-50%,0)}
+#ux-top{position:fixed;right:18px;bottom:18px;width:42px;height:42px;border-radius:50%;border:1px solid #d1d5db;background:#fff;color:#111827;box-shadow:0 6px 20px rgba(0,0,0,.15);opacity:0;pointer-events:none;z-index:9998;font-size:18px}
+#ux-top.show{opacity:1;pointer-events:auto}
+#ux-top:hover{transform:translateY(-2px)}
+.ux-kbd{display:inline-block;padding:0 5px;border:1px solid #d1d5db;border-bottom-width:2px;border-radius:4px;background:#f9fafb;font-size:11px;color:#6b7280;margin-left:6px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+@media (max-width:640px){button,input,select{min-height:40px}}
+</style>
+<div id="ux-toast" role="status" aria-live="polite"></div>
+<button id="ux-top" aria-label="Back to top" title="Back to top">↑</button>
+<script id="sigma-ux-js">
+(function(){
+  var toast=document.getElementById('ux-toast'),tt;
+  window.uxToast=function(msg){toast.textContent=msg;toast.classList.add('show');clearTimeout(tt);tt=setTimeout(function(){toast.classList.remove('show')},2600)};
+  var topBtn=document.getElementById('ux-top');
+  addEventListener('scroll',function(){topBtn.classList.toggle('show',scrollY>600)},{passive:true});
+  topBtn.onclick=function(){scrollTo({top:0,behavior:'smooth'})};
+  var q=document.getElementById('q');
+  if(q&&!q.placeholder.includes('/'))q.placeholder=q.placeholder+'  ( press / )';
+  document.addEventListener('keydown',function(e){
+    var tag=(e.target.tagName||'').toLowerCase();
+    if(tag==='input'||tag==='textarea'||tag==='select'||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='/'&&q){e.preventDefault();q.focus();q.select()}
+    var tabs={1:'tabbtn-calc',2:'tabbtn-dummy',3:'tabbtn-builder'};
+    if(tabs[e.key]){var b=document.getElementById(tabs[e.key]);if(b){b.click();uxToast(b.textContent.trim())}}
+    if(e.key.toLowerCase()==='r'){var r=document.getElementById('refresh-btn');if(r)r.click()}
+  });
+  var rb=document.getElementById('refresh-btn');
+  if(rb)rb.addEventListener('click',function(){rb.classList.add('spinning');setTimeout(function(){rb.classList.remove('spinning');uxToast('Data refreshed')},1800)});
+  ['tabbtn-calc','tabbtn-dummy','tabbtn-builder'].forEach(function(id,i){
+    var b=document.getElementById(id);
+    if(b&&!b.querySelector('.ux-kbd')){var k=document.createElement('span');k.className='ux-kbd';k.textContent=i+1;b.appendChild(k)}
   });
 })();
 </script>
