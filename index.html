@@ -1005,9 +1005,9 @@ function renderChain(){
   rows.forEach(function(x){
     h+='<tr'+(x.k===atmK?' class="atm"':"")+"><td>"+(x.ce?x.ce.itm+"%":"—")+"</td><td>"+(x.ce?cell(x.ce.iv):"—")+
       "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+
-      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+(x.ce.vol?"🟢 ":"🟠 ")+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
+      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+liqDot(x.ce)+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
       "<td><b>"+x.k.toLocaleString("en-IN")+"</b></td>"+
-      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+(x.pe.vol?"🟢 ":"🟠 ")+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
+      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+liqDot(x.pe)+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
       oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
       "</td><td>"+(x.pe?x.pe.itm+"%":"—")+"</td></tr>";});
   var totalRows=allRows.length;
@@ -1047,9 +1047,17 @@ function liqInfo(sym,strike,typ){
   if(!CHAIN||!CHAIN[sym])return null;
   var row=CHAIN[sym].rows.filter(function(x){return x.k===strike;})[0];
   var o=row&&row[typ.toLowerCase()];if(!o)return null;
-  if(!o.vol&&!o.oi)return{cls:"#c0392b",bg:"#fdecea",txt:"🔴 Stale · no trades",vol:0,oi:0};
-  if(!o.vol)return{cls:"#b45309",bg:"#fef3c7",txt:"🟠 Illiquid · vol 0",vol:0,oi:o.oi};
-  return{cls:"#14713c",bg:"#e6f4ea",txt:"🟢 Liquid · vol "+o.vol.toLocaleString("en-IN"),vol:o.vol,oi:o.oi};
+  var bidTxt=(o.bid>0)?" · bid ₹"+o.bid:"";
+  if(!o.vol&&!o.oi)return{cls:"#c0392b",bg:"#fdecea",txt:"🔴 Stale · no trades"+bidTxt,vol:0,oi:0,bid:o.bid,ask:o.ask};
+  if(!o.vol)return{cls:"#b45309",bg:"#fef3c7",txt:"🟠 Illiquid · vol 0"+bidTxt,vol:0,oi:o.oi,bid:o.bid,ask:o.ask};
+  if(o.spread_pct!=null&&o.spread_pct>25)return{cls:"#b45309",bg:"#fef3c7",txt:"🟠 Wide spread "+o.spread_pct+"% · vol "+o.vol.toLocaleString("en-IN")+bidTxt,vol:o.vol,oi:o.oi,bid:o.bid,ask:o.ask};
+  return{cls:"#14713c",bg:"#e6f4ea",txt:"🟢 Liquid · vol "+o.vol.toLocaleString("en-IN"),vol:o.vol,oi:o.oi,bid:o.bid,ask:o.ask};
+}
+function liqDot(o){
+  if(!o)return "";
+  if(!o.vol&&!o.oi)return "🔴 ";
+  if(!o.vol||(o.spread_pct!=null&&o.spread_pct>25))return "🟠 ";
+  return "🟢 ";
 }
 function liqBadge(sym,strike,typ){
   var i=liqInfo(sym,strike,typ);if(!i)return "";
@@ -1065,7 +1073,7 @@ function renderLegs(){
     return '<div class="leg-item" style="'+(i===bSel?"background:#eef7f8;border-radius:8px;":"")+(l.closed?"opacity:.55;":"")+'">'+
     '<input type="checkbox" data-on="'+i+'"'+(l.on?" checked":"")+">"+
     '<span class="bs-pill '+(l.side==="BUY"?"bs-b":"bs-s")+'">'+(l.side==="BUY"?"B":"S")+"</span>"+
-    '<span data-select="'+i+'" style="cursor:pointer" title="Select leg">'+label+"</span>"+
+    '<span data-select="'+i+'" style="cursor:pointer" title="Select leg">'+label+"</span>"+(l.typ!=="FUT"&&r?liqBadge(r.sym,l.strike,l.typ):"")+
     '<span class="icons"><button type="button" data-edit="'+i+'" title="Edit Position">✎</button>'+
     '<button type="button" data-open="'+i+'" title="'+(l.closed?"Position Closed":"Position Open")+'" style="color:'+(l.closed?"#94a3b8":"#1d9d57")+'">●</button>'+
     '<button type="button" data-flip="'+i+'" title="Flip Position">⇄</button></span></div>';}).join("");
@@ -1832,8 +1840,9 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
             if(row){var o=l.typ==='CE'?row.ce:row.pe;if(o&&o.ltp>0)cur=o.ltp;}}}
         if(cur===null){known=false;cur=l.prem;}
         var lp=(l.typ==='FUT'?(l.side==='BUY'?1:-1)*(cur-l.prem):(l.side==='SELL'?1:-1)*(l.prem-cur))*d.lot*l.lots;pnl+=lp;
+        var liq='';if(chain&&chain[d.sym]&&l.typ!=='FUT'){var r2=chain[d.sym].rows.find(function(x){return x.k===l.strike});var o2=r2?(l.typ==='CE'?r2.ce:r2.pe):null;if(o2&&!o2.vol)liq=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Illiquid · vol 0'+(o2.bid>0?' · bid ₹'+o2.bid:'')+'</span>';else if(o2&&o2.spread_pct!=null&&o2.spread_pct>25)liq=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Wide spread '+o2.spread_pct+'%</span>';}
         return '<div class="dep-leg">'+l.side+' '+l.lots+'x '+l.strike+l.typ+' @ ₹'+l.prem+
-          ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b></div>';
+          ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b>'+liq+'</div>';
       }).join('');
       if(d.status==='open')grand+=pnl;
       return '<div class="dep-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'+
