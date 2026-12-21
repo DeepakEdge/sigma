@@ -1042,6 +1042,19 @@ function legPnL(l){
   var r=bRow();if(!r||l.closed)return 0;
   if(l.exit!=null&&l.exit!=="")return (l.side==="SELL"?1:-1)*(l.prem-l.exit)*r.lot*l.lots;
   return 0;}
+
+function liqInfo(sym,strike,typ){
+  if(!CHAIN||!CHAIN[sym])return null;
+  var row=CHAIN[sym].rows.filter(function(x){return x.k===strike;})[0];
+  var o=row&&row[typ.toLowerCase()];if(!o)return null;
+  if(!o.vol&&!o.oi)return{cls:"#c0392b",bg:"#fdecea",txt:"🔴 Stale · no trades",vol:0,oi:0};
+  if(!o.vol)return{cls:"#b45309",bg:"#fef3c7",txt:"🟠 Illiquid · vol 0",vol:0,oi:o.oi};
+  return{cls:"#14713c",bg:"#e6f4ea",txt:"🟢 Liquid · vol "+o.vol.toLocaleString("en-IN"),vol:o.vol,oi:o.oi};
+}
+function liqBadge(sym,strike,typ){
+  var i=liqInfo(sym,strike,typ);if(!i)return "";
+  return ' <span title="Volume '+i.vol.toLocaleString("en-IN")+' · OI '+i.oi.toLocaleString("en-IN")+'" style="background:'+i.bg+';color:'+i.cls+';border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap">'+i.txt+"</span>";
+}
 function renderLegs(){
   var r=bRow();
   var idx=bLegs.map(function(_,i){return i;});
@@ -1104,10 +1117,8 @@ function drawBuilder(rerenderLegs){
   var range=Math.max(baseSpot*0.12,sigMove0*3.4);
   var lo=bZoom?bZoom[0]:baseSpot-range,hi=bZoom?bZoom[1]:baseSpot+range,N=220,xs=[],ys=[],yt=[];
   if(!bLegs.some(function(l){return l.on&&!l.closed;})){
-    drawBuilder._cache=null;drawBuilder._hover=null;bZoom=null;
+    drawBuilder._cache=null;drawBuilder._hover=null;
     var cv0=document.getElementById("payoff"),c0=cv0.getContext("2d");
-    cv0.onmousemove=cv0.onmouseleave=cv0.onwheel=cv0.ondblclick=cv0.onmousedown=cv0.onmouseup=null;
-    cv0.style.cursor="default";
     var dpr0=window.devicePixelRatio||1,W0=cv0.clientWidth||900;
     cv0.width=W0*dpr0;cv0.height=380*dpr0;c0.scale(dpr0,dpr0);
     c0.fillStyle="#5b6b7c";c0.font="15px Segoe UI,system-ui";c0.textAlign="center";
