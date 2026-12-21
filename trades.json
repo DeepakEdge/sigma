@@ -2,9 +2,35 @@
  "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Cycle 1 continuous screening active; no book entry yet (book flat, Rs0 MTM). Marked 18 Dec close: NIFTY bench Rs5.35 (+Rs611/lot) CLOSED 50% profit + 4 DTE; SIEMENS bench Rs5.75 (+Rs1,146/lot) CLOSED 50% profit.",
- "updated": "2026-12-18 15:50 IST",
- "positions": [],
+ "cycleStatus": "Continuous screening (user-approved 17 Dec): 1 open position(s); last entry ICICIGI 21 Dec 13:14 IST.",
+ "updated": "2026-12-21 13:14 IST",
+ "positions": [
+  {
+   "sym": "ICICIGI",
+   "cycle": 1,
+   "status": "open",
+   "entryDate": "2026-12-21",
+   "entryTime": "13:14 IST",
+   "expiry": "2026-12-29",
+   "spot": 1642.5,
+   "entrySpot": 1642.5,
+   "lot": 325,
+   "lots": 1,
+   "ceStrike": 1760.0,
+   "peStrike": 1540.0,
+   "cePrem": 1.75,
+   "pePrem": 2.1,
+   "curCEPrem": 1.75,
+   "curPEPrem": 2.1,
+   "entryPrem": 3.85,
+   "margin": 80074,
+   "roc": 1.56,
+   "atm_iv": 20.8,
+   "iv_rv": 1.21,
+   "score": 76,
+   "stressPerLot": 18249
+  }
+ ],
  "benchmarks": [
   {
    "name": "NIFTY 2sigma benchmark",
