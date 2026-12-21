@@ -1,9 +1,9 @@
 {
- "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
+ "strategy": "Premium Harvest (Cycle 1: 2σ)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Continuous screening (user-approved 17 Dec): 1 open position(s); last entry ICICIGI 21 Dec 13:14 IST.",
- "updated": "2026-12-21 13:14 IST",
+ "cycleStatus": "Continuous screening (user-approved 17 Dec): 1 open position(s); last entry ICICIGI 21 Dec 13:14 IST. Marked 21 Dec close: MTM +Rs276.25.",
+ "updated": "2026-12-21 15:50 IST",
  "positions": [
   {
    "sym": "ICICIGI",
@@ -12,7 +12,7 @@
    "entryDate": "2026-12-21",
    "entryTime": "13:14 IST",
    "expiry": "2026-12-29",
-   "spot": 1642.5,
+   "spot": 1650.0,
    "entrySpot": 1642.5,
    "lot": 325,
    "lots": 1,
@@ -20,8 +20,8 @@
    "peStrike": 1540.0,
    "cePrem": 1.75,
    "pePrem": 2.1,
-   "curCEPrem": 1.75,
-   "curPEPrem": 2.1,
+   "curCEPrem": 1.2,
+   "curPEPrem": 1.8,
    "entryPrem": 3.85,
    "margin": 80074,
    "roc": 1.56,
