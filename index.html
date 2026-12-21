@@ -1005,9 +1005,9 @@ function renderChain(){
   rows.forEach(function(x){
     h+='<tr'+(x.k===atmK?' class="atm"':"")+"><td>"+(x.ce?x.ce.itm+"%":"—")+"</td><td>"+(x.ce?cell(x.ce.iv):"—")+
       "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+
-      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+liqDot(x.ce)+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+execPrem(x.ce,"BUY")+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+execPrem(x.ce,"SELL")+'">S</button></span></span>':"—")+"</td>"+
+      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+liqDot(x.ce)+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
       "<td><b>"+x.k.toLocaleString("en-IN")+"</b></td>"+
-      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+liqDot(x.pe)+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+execPrem(x.pe,"BUY")+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+execPrem(x.pe,"SELL")+'">S</button></span></span>':"—")+"</td>"+
+      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+liqDot(x.pe)+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
       oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
       "</td><td>"+(x.pe?x.pe.itm+"%":"—")+"</td></tr>";});
   var totalRows=allRows.length;
@@ -1050,27 +1050,19 @@ function liqInfo(sym,strike,typ){
   var bidTxt=(o.bid>0)?" · bid ₹"+o.bid:"";
   if(!o.vol&&!o.oi)return{cls:"#c0392b",bg:"#fdecea",txt:"🔴 Stale · no trades"+bidTxt,vol:0,oi:0,bid:o.bid,ask:o.ask};
   if(!o.vol)return{cls:"#b45309",bg:"#fef3c7",txt:"🟠 Illiquid · vol 0"+bidTxt,vol:0,oi:o.oi,bid:o.bid,ask:o.ask};
-  if(o.spread_pct!=null&&o.spread_pct>25)return{cls:"#b45309",bg:"#fef3c7",txt:"🟠 Wide spread "+o.spread_pct+"% · vol "+o.vol.toLocaleString("en-IN")+bidTxt,vol:o.vol,oi:o.oi,bid:o.bid,ask:o.ask};
+  if(o.spread_pct!=null&&o.spread_pct>25)return{cls:"#b45309",bg:"#fef3c7",txt:"🚫 High bid-offer spread "+o.spread_pct+"% · vol "+o.vol.toLocaleString("en-IN")+bidTxt,vol:o.vol,oi:o.oi,bid:o.bid,ask:o.ask};
   return{cls:"#14713c",bg:"#e6f4ea",txt:"🟢 Liquid · vol "+o.vol.toLocaleString("en-IN"),vol:o.vol,oi:o.oi,bid:o.bid,ask:o.ask};
-}
-function execPrem(o,side){
-  if(!o)return null;
-  var wide=!o.vol||(o.spread_pct!=null&&o.spread_pct>25);
-  if(wide){
-    if(side==="SELL"&&o.bid>0)return o.bid;
-    if(side==="BUY"&&o.ask>0)return o.ask;
-  }
-  return o.ltp>0?o.ltp:null;
 }
 function liqDot(o){
   if(!o)return "";
   if(!o.vol&&!o.oi)return "🔴 ";
-  if(!o.vol||(o.spread_pct!=null&&o.spread_pct>25))return "🟠 ";
+  if(o.spread_pct!=null&&o.spread_pct>25)return "🚫 "; if(!o.vol)return "🟠 ";
   return "🟢 ";
 }
 function liqBadge(sym,strike,typ){
   var i=liqInfo(sym,strike,typ);if(!i)return "";
-  return ' <span title="Volume '+i.vol.toLocaleString("en-IN")+' · OI '+i.oi.toLocaleString("en-IN")+'" style="background:'+i.bg+';color:'+i.cls+';border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap">'+i.txt+"</span>";
+  var warn=(i.txt.indexOf("High bid-offer")>=0||i.txt.indexOf("Illiquid")>=0)?"High bid offer spread\nThe bid offer spread on this instrument is too high. Please trade limit orders and avoid market orders.\n":"";
+  return ' <span title="'+warn+'Volume '+i.vol.toLocaleString("en-IN")+' · OI '+i.oi.toLocaleString("en-IN")+'" style="background:'+i.bg+';color:'+i.cls+';border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;white-space:nowrap">'+i.txt+"</span>";
 }
 function renderLegs(){
   var r=bRow();
