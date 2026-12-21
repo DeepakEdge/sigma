@@ -1005,9 +1005,9 @@ function renderChain(){
   rows.forEach(function(x){
     h+='<tr'+(x.k===atmK?' class="atm"':"")+"><td>"+(x.ce?x.ce.itm+"%":"—")+"</td><td>"+(x.ce?cell(x.ce.iv):"—")+
       "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+
-      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
+      "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+(x.ce.vol?"🟢 ":"🟠 ")+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
       "<td><b>"+x.k.toLocaleString("en-IN")+"</b></td>"+
-      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
+      "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+(x.pe.vol?"🟢 ":"🟠 ")+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
       oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
       "</td><td>"+(x.pe?x.pe.itm+"%":"—")+"</td></tr>";});
   var totalRows=allRows.length;
