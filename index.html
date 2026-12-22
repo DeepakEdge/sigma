@@ -252,12 +252,12 @@
     </span>
   </div>
   <div class="ctl">
-    <label for="sortsel">Sort by total P&amp;L %</label>
+    <label for="sortsel">Sort by total P&amp;L % (1-lot margin)</label>
     <select id="sortsel">
       <option value="">Default order</option>
-      <option value="1">1σ total %</option>
-      <option value="2">2σ total %</option>
-      <option value="3">3σ total %</option>
+      <option value="1">1σ total % (1-lot)</option>
+      <option value="2">2σ total % (1-lot)</option>
+      <option value="3">3σ total % (1-lot)</option>
       <option value="score">Sigma Score (2σ)</option>
     </select>
   </div>
@@ -678,7 +678,7 @@ function render(){
   }
   var rows = currentRows();
   document.getElementById("count").innerHTML =
-    (eligibleOnly ? "Eligible only: <b>" + rows.length + "</b> of " + DATA.length + " stocks"
+    (eligibleOnly ? "Eligible only: <b>" + rows.length + "</b> of " + DATA.length + " stocks <small>(2σ: both legs traded, combined prem ≥₹1, spread ≤10% each, IV/RV ≥1.2, ROC top quartile ≥" + eligibleROC.toFixed(2) + "%)</small>"
                   : "Showing <b>" + rows.length + "</b> of " + DATA.length + " stocks");
   renderTable(rows, cap);
   renderCards(rows, cap);
@@ -757,7 +757,7 @@ function renderDummy(){
   if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Sigma Book screens continuously in market hours and enters when all filters pass.</div></td></tr>';
   open.forEach(function(x){var ce=curPrem(x,"CE"),pe=curPrem(x,"PE");
     h+="<tr><td class='stock'>"+esc(x.sym)+"<br><small>exp "+esc(x.expiry)+"</small></td><td>"+esc(x.entryDate)+"<br><small>spot "+esc(x.entrySpot)+"</small></td>"+
-    "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"</td><td>"+(ce==null||pe==null?"—":num(ce+pe,2))+"</td>"+
+    "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"<br><small>PE "+num(x.pePrem,2)+" · CE "+num(x.cePrem,2)+"</small></td><td>"+(ce==null||pe==null?"—":num(ce+pe,2)+"<br><small>PE "+num(pe,2)+" · CE "+num(ce,2)+" · spot "+esc(x.spot)+"</small>")+"</td>"+
     "<td>"+x.lots+"</td><td>"+inr(x.margin)+"</td><td>"+signed(posMTM(x))+"</td>"+
     "<td><small>TP prem ≤ "+num(x.entryPrem/2,2)+"<br>SL prem ≥ "+num(x.entryPrem*2,2)+"</small></td></tr>";});
   document.getElementById("dummy-open").innerHTML=h+"</tbody>";
@@ -1000,15 +1000,16 @@ function renderChain(){
   function cell(v){return v==null?"-":v;}
   function oiCell(o,max){return '<td'+(o&&o.oi===max&&max>0?' style="background:#d9f2e2;font-weight:800"':"")+">"+
     (o?Number(o.oi).toLocaleString("en-IN"):"—")+"</td>";}
-  var h="<thead><tr><th>ITM Prob.</th><th>Call IV</th><th>Call Delta</th><th>Call OI</th><th>Call LTP</th>"+
-    "<th>Strike Price</th><th>Put LTP</th><th>Put OI</th><th>Put Delta</th><th>Put IV</th><th>ITM Prob.</th></tr></thead><tbody>";
+  function baCell(o){return "<td><small>"+(o&&o.bid>0?o.bid:"—")+" / "+(o&&o.ask>0?o.ask:"—")+(o&&o.spread_pct!=null?"<br>spr "+o.spread_pct+"%":"")+"</small></td>";}
+  var h="<thead><tr><th>ITM Prob.</th><th>Call IV</th><th>Call Delta</th><th>Call OI</th><th>Call Bid/Ask</th><th>Call LTP</th>"+
+    "<th>Strike Price</th><th>Put LTP</th><th>Put Bid/Ask</th><th>Put OI</th><th>Put Delta</th><th>Put IV</th><th>ITM Prob.</th></tr></thead><tbody>";
   rows.forEach(function(x){
     h+='<tr'+(x.k===atmK?' class="atm"':"")+"><td>"+(x.ce?x.ce.itm+"%":"—")+"</td><td>"+(x.ce?cell(x.ce.iv):"—")+
-      "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+
+      "</td><td>"+(x.ce?x.ce.delta:"—")+"</td>"+oiCell(x.ce,maxCeOi)+baCell(x.ce)+
       "<td>"+(x.ce&&x.ce.ltp>0?'<span class="ltp-wrap"><span class="ltp-c">'+liqDot(x.ce)+x.ce.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|CE|'+x.k+"|"+x.ce.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|CE|'+x.k+"|"+x.ce.ltp+'">S</button></span></span>':"—")+"</td>"+
       "<td><b>"+x.k.toLocaleString("en-IN")+"</b></td>"+
       "<td>"+(x.pe&&x.pe.ltp>0?'<span class="ltp-wrap"><span class="ltp-p">'+liqDot(x.pe)+x.pe.ltp+'</span><span class="ltp-bs"><button type="button" class="b" data-chain-bs="BUY|PE|'+x.k+"|"+x.pe.ltp+'">B</button><button type="button" class="s" data-chain-bs="SELL|PE|'+x.k+"|"+x.pe.ltp+'">S</button></span></span>':"—")+"</td>"+
-      oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
+      baCell(x.pe)+oiCell(x.pe,maxPeOi)+"<td>"+(x.pe?x.pe.delta:"—")+"</td><td>"+(x.pe?cell(x.pe.iv):"—")+
       "</td><td>"+(x.pe?x.pe.itm+"%":"—")+"</td></tr>";});
   var totalRows=allRows.length;
   var pages=Math.max(1,Math.ceil(totalRows/chainPerPage));
@@ -1020,7 +1021,7 @@ function renderChain(){
   if(!foot){foot=document.createElement("div");foot.id="chain-foot";
     foot.style.cssText="display:flex;gap:10px;align-items:center;margin-top:8px;font-size:12.5px;color:#5b6b7c";
     document.getElementById("chain-table").parentElement.appendChild(foot);}
-  foot.innerHTML='<span>Rows per page:</span><select id="chain-per"><option>5</option><option>10</option><option>25</option><option>100</option></select>'+
+  foot.innerHTML='<span>🟢 liquid · 🟠 vol 0 · 🚫 spread &gt;25% · 🔴 no trades</span><span>Rows per page:</span><select id="chain-per"><option>5</option><option>10</option><option>25</option><option>100</option></select>'+
     "<span>"+(chainPage*chainPerPage+1)+"-"+Math.min(totalRows,(chainPage+1)*chainPerPage)+" of "+totalRows+"</span>"+
     '<button type="button" class="reset-btn" id="chain-prev">Previous</button>'+
     '<button type="button" class="reset-btn" id="chain-next">Next</button>';
@@ -1310,11 +1311,11 @@ function renderStats(xs,ys){
   function amt(v){return "₹ "+(v>=0?"+":"-")+Math.abs(Math.round(v)).toLocaleString("en-IN");}
   function pct(v){return margin>0?" ("+(v/margin*100).toFixed(2)+"%)":"";}
   var rr=(!undefP&&!undefL&&maxP>0&&maxL<0)?"1:"+(Math.abs(maxL)/maxP).toFixed(2):"NA";
-  var rows=[["Prob. of Profit",anyOn?pop.toFixed(2)+"%":"NA%"],
+  var rows=[["Prob. of Profit (expiry, lognormal)",anyOn?pop.toFixed(2)+"%":"NA%"],
     ["Max. Profit",undefP?"₹ Undefined":amt(maxP)+pct(maxP)],
     ["Max. Loss",undefL?"₹ Undefined":amt(maxL)+pct(maxL)],
     ["Max. RR Ratio",rr],
-    ["Breakevens",bes.length?bes.map(function(b){return b.toFixed(1);}).join("-"):"—"],
+    ["Breakevens (expiry)",bes.length?bes.map(function(b){return b.toFixed(1);}).join("-"):"—"],
     ["Total PNL",amt(payoffAt(scenSpot(),false))],
     ["Net Credit",amt(Math.max(netCredit,0))],
     ["Estimated Margin/Premium",amt(margin)]];
@@ -1326,7 +1327,7 @@ function renderGreeks(){
   var dec=document.getElementById("g-decimals")&&document.getElementById("g-decimals").checked;
   var rs=document.getElementById("g-rs")&&document.getElementById("g-rs").checked;
   var tot={delta:0,theta:0,gamma:0,vega:0};
-  var h="<thead><tr><th>Position</th><th>IV</th><th>Delta</th><th>Theta</th><th>Gamma</th><th>Vega</th></tr></thead><tbody>";
+  var h="<thead><tr><th>Position</th><th>IV %</th><th>Delta (₹/pt)</th><th>Theta (₹/day)</th><th>Gamma</th><th>Vega (₹/IV pt)</th></tr></thead><tbody>";
   bLegs.forEach(function(l){if(!l.on||l.closed)return;
     if(l.typ==="FUT"){var fd=(l.side==="BUY"?1:-1)*r.lot*l.lots;tot.delta+=fd;
       h+="<tr><td>"+(l.side==="BUY"?"+":"−")+l.lots+"x FUTURES</td><td>—</td><td>"+(dec?(fd/r.lot).toFixed(4):fd.toFixed(2))+"</td><td>0</td><td>0</td><td>0</td></tr>";return;}
