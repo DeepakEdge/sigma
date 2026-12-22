@@ -1295,6 +1295,18 @@ function renderStats(xs,ys){
       est=Math.min(est,pts.reduce(function(a,x){return Math.max(a,x[1]);},0)*1.6);
     }
     margin+=(est||l.prem*r.lot)*l.lots;});
+  /* hedge benefit: Calculator total_margin is combined SPAN+exposure, less than sum of leg margins.
+     Apply same ratio when Builder has both a sold CE and sold PE (strangle/straddle). */
+  var sellCE=bLegs.some(function(l){return l.on&&!l.closed&&l.side==="SELL"&&l.typ==="CE";});
+  var sellPE=bLegs.some(function(l){return l.on&&!l.closed&&l.side==="SELL"&&l.typ==="PE";});
+  if(sellCE&&sellPE){
+    var ratios=[];
+    for(var n2=1;n2<=3;n2++){var sg=r.sigmas[n2];
+      if(sg&&sg.total_margin&&sg.CE&&sg.PE&&sg.CE.margin&&sg.PE.margin)
+        ratios.push(sg.total_margin/(sg.CE.margin+sg.PE.margin));}
+    if(ratios.length){var hf=ratios.reduce(function(a,x){return a+x;},0)/ratios.length;
+      hf=Math.min(Math.max(hf,0.4),1);margin*=hf;}
+  }
   function amt(v){return "₹ "+(v>=0?"+":"-")+Math.abs(Math.round(v)).toLocaleString("en-IN");}
   function pct(v){return margin>0?" ("+(v/margin*100).toFixed(2)+"%)":"";}
   var rr=(!undefP&&!undefL&&maxP>0&&maxL<0)?"1:"+(Math.abs(maxL)/maxP).toFixed(2):"NA";
@@ -1521,8 +1533,6 @@ function initBuilder(){
   /* start empty — no pre-built position (user, 18 Dec) */
   bLegs=[];bSel=-1;renderLegs();drawBuilder();
 }
-
-loadData(); loadTrades();
 </script>
 <script>
 (function(){
