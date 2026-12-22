@@ -756,7 +756,7 @@ function renderDummy(){
   var h="<thead><tr><th class='stock'>Stock</th><th>Entry</th><th>PE / CE strikes</th><th>Entry prem</th><th>Current prem</th><th>Lots</th><th>Margin</th><th>MTM</th><th>Exit triggers</th></tr></thead><tbody>";
   if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Sigma Book screens continuously in market hours and enters when all filters pass.</div></td></tr>';
   open.forEach(function(x){var ce=curPrem(x,"CE"),pe=curPrem(x,"PE");
-    h+="<tr><td class='stock'>"+esc(x.sym)+"<br><small>exp "+esc(x.expiry)+"</small></td><td>"+esc(x.entryDate)+"<br><small>spot "+esc(x.entrySpot)+"</small></td>"+
+    h+="<tr><td class='stock'>"+esc(x.sym)+"<br><small>exp "+esc(x.expiry)+"</small></td><td>"+esc(x.entryDate)+" "+esc(x.entryTime||"")+"<br><small>spot "+esc(x.entrySpot)+"</small></td>"+
     "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"<br><small>PE "+num(x.pePrem,2)+" · CE "+num(x.cePrem,2)+"</small></td><td>"+(ce==null||pe==null?"—":num(ce+pe,2)+"<br><small>PE "+num(pe,2)+" · CE "+num(ce,2)+" · spot "+esc(x.spot)+"</small>")+"</td>"+
     "<td>"+x.lots+"</td><td>"+inr(x.margin)+"</td><td>"+signed(posMTM(x))+"</td>"+
     "<td><small>TP prem ≤ "+num(x.entryPrem/2,2)+"<br>SL prem ≥ "+num(x.entryPrem*2,2)+"</small></td></tr>";});
@@ -764,7 +764,7 @@ function renderDummy(){
   h="<thead><tr><th class='stock'>Stock</th><th>Cycle</th><th>Entry</th><th>Exit</th><th>Strikes PE/CE</th><th>Prem in → out</th><th>Lots</th><th>P&L</th><th>Reason</th></tr></thead><tbody>";
   if(!closed.length) h+='<tr><td colspan="9"><div class="empty">No closed trades yet — log fills as dummy trades exit.</div></td></tr>';
   closed.slice().reverse().forEach(function(x){
-    h+="<tr><td class='stock'>"+esc(x.sym)+"</td><td>"+esc(x.cycle)+"</td><td>"+esc(x.entryDate)+"</td><td>"+esc(x.exitDate)+"</td>"+
+    h+="<tr><td class='stock'>"+esc(x.sym)+"</td><td>"+esc(x.cycle)+"</td><td>"+esc(x.entryDate)+" "+esc(x.entryTime||"")+"</td><td>"+esc(x.exitDate)+" "+esc(x.exitTime||"")+"</td>"+
     "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+" → "+num(x.exitPrem,2)+"</td><td>"+x.lots+"</td>"+
     "<td>"+signed(x.pnl)+"</td><td>"+esc(x.exitReason)+"</td></tr>";});
   document.getElementById("dummy-log").innerHTML=h+"</tbody>";
