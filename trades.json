@@ -32,7 +32,8 @@
    "exitDate": "2026-12-22",
    "exitPrem": 1.45,
    "pnl": 780.0,
-   "exitReason": "50% profit target (62.3% decay)"
+   "exitReason": "50% profit target (62.3% decay)",
+   "exitTime": "15:52 IST"
   },
   {
    "sym": "MAZDOCK",
