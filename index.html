@@ -1986,40 +1986,138 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
 </style>
 <script id="sigma-deploy-js">
 (function(){
-  var KEY='sigma-deployed', BAK='sigma-deployed-backup-v2';
-  function parseArr(raw){try{var v=JSON.parse(raw||'[]');return Array.isArray(v)?v:null;}catch(e){return null;}}
-  function load(){
-    var a=parseArr(localStorage.getItem(KEY));
-    if(a&&a.length)return a;
-    var b=parseArr(localStorage.getItem(BAK));
-    if(b&&b.length){try{localStorage.setItem(KEY,JSON.stringify(b));}catch(e){}return b;}
-    return a||[];
+  "use strict";
+  /* Deployed strategies: saved in THREE places in this browser —
+     localStorage primary, localStorage backup, IndexedDB — and merged
+     (union) on every load, so losing any one copy never loses a strategy.
+     Only an explicit manual Delete (with confirm) removes one; deletes
+     leave a tombstone so a surviving old copy cannot resurrect it.
+     Nothing auto-expires, auto-deletes or is hidden by symbol/expiry. */
+  var KEY='sigma-deployed', BAK='sigma-deployed-backup-v2', META='sigma-deployed-meta-v3',
+      LEGACY='sigma-builder-saved';
+  var state={items:[],deleted:[],savedAt:null};
+  var storageOK=true, lastChain=null;
+
+  function uid(){return 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);}
+  function normItem(d){
+    if(!d||typeof d!=='object')return null;
+    var legs=Array.isArray(d.legs)?d.legs.filter(function(l){return l&&l.typ;}).map(function(l){
+      return {side:l.side||'SELL',typ:l.typ,strike:l.strike,prem:(l.prem!=null?l.prem:(l.price!=null?l.price:0)),
+        lots:l.lots||1,exitPrem:(l.exitPrem!=null?l.exitPrem:null)};}):[];
+    if(!legs.length)return null;
+    return {id:d.id||('legacy-'+(d.sym||'')+'-'+legs.map(function(l){return l.strike+l.typ+l.side;}).join('-')),
+      name:d.name||d.sym||'Strategy',sym:d.sym||'',lot:d.lot||1,expiry:d.expiry||'',
+      deployedAt:d.deployedAt||'earlier (recovered)',status:d.status||'open',
+      closedAt:d.closedAt||null,legs:legs};
   }
-  function save(a,allowShrink){
-    /* Never let a failed/empty load wipe deployed strategies: shrinking
-       (delete/close) must pass allowShrink explicitly. */
-    var cur=load();
-    if(!allowShrink&&a.length<cur.length){console.warn('Sigma: blocked deployed-strategy shrink',cur.length,'->',a.length);return cur;}
-    try{localStorage.setItem(KEY,JSON.stringify(a));localStorage.setItem(BAK,JSON.stringify(a));}catch(e){
-      alert('Browser storage is unavailable/full — deployed strategy could not be saved permanently. Please allow site storage / exit private mode.');}
+  function parseStore(raw){
+    if(!raw)return null;
+    try{var v=JSON.parse(raw);
+      if(Array.isArray(v))return {items:v.map(normItem).filter(Boolean),deleted:[],savedAt:null};
+      if(v&&Array.isArray(v.items))return {items:v.items.map(normItem).filter(Boolean),
+        deleted:Array.isArray(v.deleted)?v.deleted:[],savedAt:v.savedAt||null};
+    }catch(e){}
+    return null;
+  }
+  function mergeStores(stores){
+    var deleted={},byId={},order=[],savedAt=null;
+    stores.forEach(function(s){if(!s)return;
+      (s.deleted||[]).forEach(function(id){deleted[id]=1;});
+      if(s.savedAt&&(!savedAt||s.savedAt>savedAt))savedAt=s.savedAt;});
+    stores.forEach(function(s){if(!s)return;
+      s.items.forEach(function(d){if(deleted[d.id])return;
+        if(!byId[d.id]){byId[d.id]=d;order.push(d.id);}
+        else if(d.status==='closed'&&byId[d.id].status!=='closed')byId[d.id]=d;});});
+    return {items:order.map(function(id){return byId[id];}),
+      deleted:Object.keys(deleted),savedAt:savedAt};
+  }
+  function lsGet(k){try{return localStorage.getItem(k);}catch(e){storageOK=false;return null;}}
+  function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){storageOK=false;return false;}}
+  function loadLocal(){
+    var stores=[parseStore(lsGet(KEY)),parseStore(lsGet(BAK)),parseStore(lsGet(META))];
+    /* Recover anything that landed in the old Save-Strategy store
+       (pre-24-Dec Deploy also opened that modal). */
+    var legacy=parseStore(lsGet(LEGACY));
+    if(legacy&&legacy.items.length)stores.push(legacy);
+    return mergeStores(stores);
+  }
+  /* IndexedDB mirror */
+  function idb(fn){
+    if(!window.indexedDB)return;
+    try{
+      var req=indexedDB.open('sigma-db',1);
+      req.onupgradeneeded=function(){req.result.createObjectStore('kv');};
+      req.onsuccess=function(){fn(req.result);};
+      req.onerror=function(){};
+    }catch(e){}
+  }
+  function idbSave(payload){
+    idb(function(db){try{
+      var tx=db.transaction('kv','readwrite');
+      tx.objectStore('kv').put(payload,'deployed-v3');
+    }catch(e){}});
+  }
+  function idbLoad(cb){
+    if(!window.indexedDB){cb(null);return;}
+    idb(function(db){try{
+      var rq=db.transaction('kv','readonly').objectStore('kv').get('deployed-v3');
+      rq.onsuccess=function(){cb(parseStore(rq.result?JSON.stringify(rq.result):null));};
+      rq.onerror=function(){cb(null);};
+    }catch(e){cb(null);}});
+  }
+  function persist(alertOnFail){
+    state.savedAt=new Date().toISOString();
+    var payload=JSON.stringify(state);
+    var ok1=lsSet(KEY,JSON.stringify(state.items));
+    var ok2=lsSet(BAK,JSON.stringify(state.items));
+    var ok3=lsSet(META,payload);
+    idbSave(state);
     /* read-back verify */
-    var back=parseArr(localStorage.getItem(KEY));
-    if(!back||back.length!==a.length){try{localStorage.setItem(BAK,JSON.stringify(a));}catch(e){}}
-    return a;
+    var back=parseStore(lsGet(KEY));
+    var verified=!!(back&&back.items.length===state.items.length);
+    if(!verified&&alertOnFail){
+      alert('⚠ Could NOT save deployed strategy in this browser (storage blocked/full/private mode).\n'+
+        'It will NOT survive reload. Please allow site storage for deepakedge.github.io, '+
+        'exit private/incognito mode, or use Export backup below after deploying.');
+    }
+    if(navigator.storage&&navigator.storage.persist){
+      navigator.storage.persist().catch(function(){});
+    }
+    return verified&&(ok1||ok2||ok3);
   }
+  function toast(msg){if(window.uxToast)uxToast(msg);}
+
+  /* ---- UI ---- */
   var saveBtn=document.getElementById('b-save');
-  if(saveBtn){saveBtn.style.display='';saveBtn.textContent='🚀 Deploy Strategy';
-    saveBtn.style.cssText='background:linear-gradient(135deg,#0b6e4f,#0e9f6e);color:#fff;border:0;border-radius:999px;padding:11px 28px;font-weight:800;letter-spacing:.04em;box-shadow:0 6px 18px rgba(11,110,79,.35);cursor:pointer';saveBtn.title='Deploy current Builder legs and track live P&L';
+  var badge=document.createElement('button');
+  badge.type='button';badge.id='dep-badge';
+  badge.style.cssText='background:#eef6f1;color:#0b6e4f;border:1px solid #bfe3d2;border-radius:999px;padding:9px 16px;font-weight:800;cursor:pointer;margin-left:8px';
+  badge.title='Saved deployed strategies — click to view';
+  if(saveBtn){
+    saveBtn.style.display='';saveBtn.textContent='🚀 Deploy Strategy';
+    saveBtn.style.cssText='background:linear-gradient(135deg,#0b6e4f,#0e9f6e);color:#fff;border:0;border-radius:999px;padding:11px 28px;font-weight:800;letter-spacing:.04em;box-shadow:0 6px 18px rgba(11,110,79,.35);cursor:pointer';
+    saveBtn.title='Deploy current Builder legs — saved in this browser until you Delete it';
     saveBtn.addEventListener('click',function(ev){ev.stopImmediatePropagation();ev.preventDefault();deploy();},true);
+    if(saveBtn.parentNode)saveBtn.parentNode.insertBefore(badge,saveBtn.nextSibling);
   }
   var panel=document.createElement('div');panel.id='deploy-panel';
   panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'+
-    '<h3>My Deployed Strategies — live P&amp;L</h3>'+
-    '<button type="button" class="reset-btn" id="dep-refresh">↻ Refresh P&amp;L</button></div>'+
+    '<h3>My Deployed Strategies — live P&amp;L <span id="dep-count"></span></h3>'+
+    '<span style="display:flex;gap:6px;flex-wrap:wrap">'+
+    '<button type="button" class="reset-btn" id="dep-export">⬇ Export backup</button>'+
+    '<button type="button" class="reset-btn" id="dep-import-btn">⬆ Import backup</button>'+
+    '<input type="file" id="dep-import" accept=".json,application/json" style="display:none">'+
+    '<button type="button" class="reset-btn" id="dep-refresh">↻ Refresh P&amp;L</button></span></div>'+
+    '<div id="dep-storage" style="margin-top:6px;font-size:13px;color:#41556b"></div>'+
     '<div id="dep-total" style="margin-top:6px;font-weight:700"></div><div id="dep-list"></div>'+
-    '<p style="color:#71808f;font-size:12px;margin:10px 0 0">Build legs above, tap DEPLOY STRATEGY — entry premiums lock in. P&amp;L marks to live chain premiums (illiquid/wide-spread legs at executable bid/ask) (refreshes with Sigma data, every 10 min in market hours). Saved permanently in this browser (with backup) until you Delete — survives reload, symbol switch and Reset.</p>';
+    '<p style="color:#71808f;font-size:12px;margin:10px 0 0">Every deployed strategy is saved in THIS browser '+
+    '(localStorage + backup + IndexedDB) and stays here until YOU press Delete — survives reload, symbol switch, '+
+    'Reset and expiry. A different browser/device/office laptop has its own storage: use Export/Import backup to move them. '+
+    'P&amp;L marks to live chain premiums (illiquid/wide-spread legs at executable bid/ask).</p>';
   var tab=document.getElementById('tab-builder');
   if(tab)tab.appendChild(panel);
+  badge.onclick=function(){panel.scrollIntoView({behavior:'smooth'});};
+
   function deploy(){
     var active=(typeof bLegs!=='undefined')?bLegs.filter(function(l){return l.on&&!l.closed;}):[];
     if(!active.length){alert('Add at least one active leg first, then deploy.');return;}
@@ -2027,46 +2125,79 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     var sym=(typeof bSym==='function')?bSym():document.getElementById('b-sym').value;
     var name=prompt('Name this deployed strategy:',sym+' '+new Date().toLocaleDateString('en-IN'));
     if(name===null)return;
-    var a=load();
-    a.push({name:name||sym,sym:sym,lot:r?r.lot:1,expiry:r?r.expiry:'',
-      deployedAt:new Date().toLocaleString('en-IN'),
-      legs:active.map(function(l){
-        return {side:l.side,typ:l.typ,strike:l.strike,prem:l.prem,lots:l.lots};}),
-      status:'open'});
-    save(a);render();if(window.uxToast)uxToast('Strategy deployed — tracking P&L below');
+    var item={id:uid(),name:name||sym,sym:sym,lot:r?r.lot:1,expiry:r?r.expiry:'',
+      deployedAt:new Date().toLocaleString('en-IN'),status:'open',closedAt:null,
+      legs:active.map(function(l){return {side:l.side,typ:l.typ,strike:l.strike,prem:l.prem,lots:l.lots,exitPrem:null};})};
+    state.items.push(item);
+    var ok=persist(true);
+    render(lastChain);
+    toast(ok?('💾 Saved: "'+item.name+'" — '+state.items.length+' deployed strateg'+(state.items.length===1?'y':'ies')+' in this browser')
+            :('⚠ "'+item.name+'" deployed but storage save FAILED — see alert'));
     panel.scrollIntoView({behavior:'smooth'});
   }
   function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
-  function fmt(n){return (n>=0?'+₹':'−₹')+Math.abs(Math.round(n)).toLocaleString('en-IN')}
+  function fmt(n){return (n>=0?'+₹':'−₹')+Math.abs(Math.round(n)).toLocaleString('en-IN');}
+  function chainRow(sym,strike){
+    var c=lastChain&&lastChain[sym];
+    if(!c||!Array.isArray(c.rows))return null;
+    return c.rows.find(function(x){return x.k===strike;})||null;
+  }
+  function curPrem(d,l){
+    if(l.exitPrem!=null)return l.exitPrem;
+    var c=lastChain&&lastChain[d.sym];
+    if(!c)return null;
+    if(l.typ==='FUT')return c.spot>0?c.spot:null;
+    var row=chainRow(d.sym,l.strike);
+    if(!row)return null;
+    var o=l.typ==='CE'?row.ce:row.pe;
+    if(!o)return null;
+    var ep=(typeof execPrem==='function')?execPrem(o,l.side==='SELL'?'BUY':'SELL'):null;
+    return ep>0?ep:null;
+  }
   function render(chain){
-    var a=load(),list=document.getElementById('dep-list'),tot=document.getElementById('dep-total');
-    if(!a.length){list.innerHTML='<p style="color:#5b6b7c">No deployed strategies yet.</p>';tot.textContent='';return;}
+    if(chain!==undefined)lastChain=chain;
+    var a=state.items,list=document.getElementById('dep-list'),
+        tot=document.getElementById('dep-total'),
+        cnt=document.getElementById('dep-count'),
+        stor=document.getElementById('dep-storage');
+    if(cnt)cnt.textContent='('+a.length+' saved)';
+    badge.textContent='💾 '+a.length+' deployed saved';
+    if(stor)stor.innerHTML='💾 <b>'+a.length+'</b> strateg'+(a.length===1?'y':'ies')+
+      ' saved in this browser ('+esc(location.host)+')'+
+      (state.savedAt?' · last saved '+esc(new Date(state.savedAt).toLocaleString('en-IN')):'')+
+      (storageOK?'':' · <b style="color:#b91c1c">⚠ browser storage blocked — exports recommended</b>')+
+      ' · only your Delete removes them';
+    if(!a.length){
+      list.innerHTML='<p style="color:#5b6b7c">No deployed strategies yet. Build legs above and tap 🚀 Deploy Strategy — it will be saved here permanently in this browser.</p>';
+      tot.textContent='';return;
+    }
     var grand=0;
     list.innerHTML=a.map(function(d,i){
-      var pnl=0,known=true,legsHtml=d.legs.map(function(l){
-        var cur=(l.exitPrem!=null)?l.exitPrem:null;
-        if(cur===null&&chain&&chain[d.sym]){
-          if(l.typ==='FUT'){if(chain[d.sym].spot>0)cur=chain[d.sym].spot;}
-          else{var row=chain[d.sym].rows.find(function(x){return x.k===l.strike});
-            if(row){var o=l.typ==='CE'?row.ce:row.pe;var ep=(typeof execPrem==='function')?execPrem(o,l.side==='SELL'?'BUY':'SELL'):null;if(ep>0)cur=ep;}}}
+      var pnl=0,known=true;
+      var legsHtml=d.legs.map(function(l){
+        var cur=curPrem(d,l);
         if(cur===null){known=false;cur=l.prem;}
-        var lp=(l.typ==='FUT'?(l.side==='BUY'?1:-1)*(cur-l.prem):(l.side==='SELL'?1:-1)*(l.prem-cur))*d.lot*l.lots;pnl+=lp;
-        var liq='';if(chain&&chain[d.sym]&&l.typ!=='FUT'){var r2=chain[d.sym].rows.find(function(x){return x.k===l.strike});var o2=r2?(l.typ==='CE'?r2.ce:r2.pe):null;if(o2&&!o2.vol)liq=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Illiquid · vol 0'+(o2.bid>0?' · bid ₹'+o2.bid:'')+'</span>';else if(o2&&o2.spread_pct!=null&&o2.spread_pct>25)liq=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Wide spread '+o2.spread_pct+'%</span>';}
-        var execNote='';
-        if(chain&&chain[d.sym]&&l.typ!=='FUT'){var r3=chain[d.sym].rows.find(function(x){return x.k===l.strike});var o3=r3?(l.typ==='CE'?r3.ce:r3.pe):null;
-          if(o3&&(!o3.vol||(o3.spread_pct!=null&&o3.spread_pct>25))){
-            execNote=' <span style="color:#b45309;font-weight:700">\u00b7 marked at '+(l.side==='SELL'?'ask':'bid')+'</span>';
-            if(l.side==='SELL'&&o3.ask>0&&l.prem>o3.ask)execNote+=' <span style="background:#fdecea;color:#c0392b;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">\u26a0 entry \u20b9'+l.prem+' above ask \u20b9'+o3.ask+' \u2014 check entry premium</span>';
-            if(l.side==='BUY'&&o3.bid>0&&l.prem<o3.bid)execNote+=' <span style="background:#fdecea;color:#c0392b;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">\u26a0 entry \u20b9'+l.prem+' below bid \u20b9'+o3.bid+' \u2014 check entry premium</span>';
-          }}
-        return '<div class="dep-leg">'+l.side+' '+l.lots+'x '+l.strike+l.typ+' @ ₹'+l.prem+
-          ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b>'+liq+execNote+'</div>';
+        var lp=(l.typ==='FUT'?(l.side==='BUY'?1:-1)*(cur-l.prem):(l.side==='SELL'?1:-1)*(l.prem-cur))*d.lot*l.lots;
+        pnl+=lp;
+        var note='',row=chainRow(d.sym,l.strike),o=row?(l.typ==='CE'?row.ce:row.pe):null;
+        if(o&&l.typ!=='FUT'&&d.status==='open'){
+          if(!o.vol)note=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Illiquid · vol 0'+(o.bid>0?' · bid ₹'+o.bid:'')+' · marked at '+(l.side==='SELL'?'ask':'bid')+'</span>';
+          else if(o.spread_pct!=null&&o.spread_pct>25)note=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Wide spread '+o.spread_pct+'% · marked at '+(l.side==='SELL'?'ask':'bid')+'</span>';
+          if((!o.vol||(o.spread_pct!=null&&o.spread_pct>25))){
+            if(l.side==='SELL'&&o.ask>0&&l.prem>o.ask)note+=' <span style="background:#fdecea;color:#c0392b;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">⚠ entry ₹'+l.prem+' above ask ₹'+o.ask+'</span>';
+            if(l.side==='BUY'&&o.bid>0&&l.prem<o.bid)note+=' <span style="background:#fdecea;color:#c0392b;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">⚠ entry ₹'+l.prem+' below bid ₹'+o.bid+'</span>';
+          }
+        }
+        return '<div class="dep-leg">'+esc(l.side)+' '+l.lots+'x '+l.strike+esc(l.typ)+' @ ₹'+l.prem+
+          ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b>'+note+'</div>';
       }).join('');
       if(d.status==='open')grand+=pnl;
+      var expired=d.expiry&&new Date(d.expiry)<new Date(new Date().toDateString());
       return '<div class="dep-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'+
         '<b>'+esc(d.name)+'</b><span class="dep-pnl '+(pnl>=0?'dep-pos':'dep-neg')+'">'+fmt(pnl)+
-        (d.status==='closed'?' (closed)':'')+'</span></div>'+
-        '<div class="dep-leg">Deployed '+d.deployedAt+' · expiry '+d.expiry+' · lot '+d.lot+(known?'':' · some legs at entry (no live quote)')+'</div>'+
+        (d.status==='closed'?' (closed)':(expired?' (expired — still saved)':''))+'</span></div>'+
+        '<div class="dep-leg">'+esc(d.sym)+' · Deployed '+esc(d.deployedAt)+' · expiry '+esc(d.expiry||'—')+' · lot '+d.lot+
+        (d.closedAt?' · closed '+esc(d.closedAt):'')+(known?'':' · some legs at entry (no live quote)')+'</div>'+
         legsHtml+
         '<div style="margin-top:8px;display:flex;gap:8px">'+
         (d.status==='open'?'<button type="button" class="reset-btn" data-dep-close="'+i+'">Close / Exit</button>':'')+
@@ -2074,25 +2205,70 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     }).join('');
     tot.innerHTML='Total open P&amp;L: <span class="'+(grand>=0?'dep-pos':'dep-neg')+'">'+fmt(grand)+'</span>';
     list.querySelectorAll('[data-dep-del]').forEach(function(b){b.onclick=function(){
-      if(!confirm('Delete this deployed strategy permanently?'))return;var a2=load();a2.splice(+b.getAttribute('data-dep-del'),1);save(a2,true);refresh();};});
+      var d=state.items[+b.getAttribute('data-dep-del')];
+      if(!d)return;
+      if(!confirm('Delete "'+d.name+'" permanently from this browser? Only you can do this — it cannot be undone (export a backup first if unsure).'))return;
+      state.deleted.push(d.id);
+      state.items=state.items.filter(function(x){return x.id!==d.id;});
+      persist(true);render();toast('Deleted "'+d.name+'" — '+state.items.length+' remaining');};});
     list.querySelectorAll('[data-dep-close]').forEach(function(b){b.onclick=function(){
-      var a2=load(),d=a2[+b.getAttribute('data-dep-close')];
-      d.legs.forEach(function(l){var cur=null;
-        if(lastChain&&lastChain[d.sym]){
-          if(l.typ==='FUT')cur=lastChain[d.sym].spot||null;
-          else{var row=lastChain[d.sym].rows.find(function(x){return x.k===l.strike});
-            if(row){var o=l.typ==='CE'?row.ce:row.pe;var ep=(typeof execPrem==='function')?execPrem(o,l.side==='SELL'?'BUY':'SELL'):null;if(ep>0)cur=ep;}}}
-        l.exitPrem=(cur===null?l.prem:cur);});
-      d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');save(a2,true);refresh();};});
+      var d=state.items[+b.getAttribute('data-dep-close')];
+      if(!d)return;
+      d.legs.forEach(function(l){var cur=curPrem(d,l);l.exitPrem=(cur===null?l.prem:cur);});
+      d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');
+      persist(true);render();toast('Closed "'+d.name+'" — P&L frozen, still saved until you Delete');};});
   }
-  var lastChain=null;
   function refresh(){
-    fetch('chain.json?t='+Date.now()).then(function(r){return r.json()})
-      .then(function(j){lastChain=j.chains||{};render(lastChain)}).catch(function(){render(lastChain)});
+    fetch('chain.json?t='+Date.now()).then(function(r){return r.json();})
+      .then(function(j){render(j.chains||{});}).catch(function(){render();});
   }
   document.getElementById('dep-refresh').onclick=refresh;
+  document.getElementById('dep-export').onclick=function(){
+    var blob=new Blob([JSON.stringify({app:'sigma-deployed-backup',exportedAt:new Date().toISOString(),
+      items:state.items,deleted:state.deleted},null,2)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='sigma-deployed-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+    toast('⬇ Backup exported: '+state.items.length+' deployed strategies');
+  };
+  var imp=document.getElementById('dep-import');
+  document.getElementById('dep-import-btn').onclick=function(){imp.click();};
+  imp.onchange=function(){
+    var f=imp.files&&imp.files[0];if(!f)return;
+    var rd=new FileReader();
+    rd.onload=function(){
+      var incoming=parseStore(String(rd.result||''));
+      if(!incoming){alert('That file is not a Sigma deployed-strategy backup.');return;}
+      var before=state.items.length;
+      state=mergeStores([state,incoming]);
+      persist(true);render();
+      toast('⬆ Imported — '+state.items.length+' deployed strategies now saved ('+(state.items.length-before)+' new)');
+    };
+    rd.readAsText(f);imp.value='';
+  };
+
+  /* ---- boot: local copies first, then IndexedDB union ---- */
+  state=loadLocal();
+  if(state.items.length)persist(false); /* heal all copies */
   render(null);refresh();
+  idbLoad(function(fromIdb){
+    if(fromIdb&&(fromIdb.items.length||fromIdb.deleted.length)){
+      var before=state.items.length;
+      state=mergeStores([state,fromIdb]);
+      persist(false);render();
+      if(state.items.length>before)toast('💾 Recovered '+state.items.length+' deployed strategies from browser backup');
+    }
+  });
   setInterval(refresh,600000);
+  window.addEventListener('storage',function(e){
+    if(e.key===KEY||e.key===BAK||e.key===META){
+      state=mergeStores([state,loadLocal()]);render();
+    }
+  });
+  window.__sigmaDeploy={getState:function(){return state;},mergeStores:mergeStores,
+    parseStore:parseStore,normItem:normItem,persist:persist,render:render};
 })();
 </script>
 </body>
