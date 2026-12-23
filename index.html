@@ -402,6 +402,14 @@
     <div style="overflow-x:auto"><table class="chain-table" id="chain-table"></table></div>
     <p style="color:#71808f;font-size:12px;margin:8px 0 0">Live chain from Angel One (nearest expiry). Click a Call LTP / Put LTP to add that leg with the Buy/Sell + lots set above. Max OI highlighted green, ATM row yellow.</p></div>
   </div>
+  <div style="margin-top:14px">
+    <button type="button" class="chain-bar" id="oi-toggle">Open Interest Chart ▾</button>
+    <div id="oi-wrap">
+      <div id="oi-summary" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px;font-size:13px;font-weight:700;color:#16324a"></div>
+      <canvas id="oi-chart" width="1000" height="320" style="width:100%;height:320px;display:block"></canvas>
+      <p style="color:#71808f;font-size:12px;margin:4px 0 0"><span style="color:#d43a2f">■</span> Call OI (resistance) &nbsp;<span style="color:#1d9d57">■</span> Put OI (support) &nbsp;·&nbsp; dashed = spot · ◆ = max pain. Near strikes around spot, live chain OI.</p>
+    </div>
+  </div>
 </div>
 
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
@@ -429,6 +437,7 @@
       <button type="button" data-ctab="pnl">P&amp;L</button>
     </div>
     <div id="ctab-payoff">
+      <label style="font-size:13px;font-weight:700;color:#41556b;display:block;margin-bottom:6px"><input type="checkbox" id="payoff-oi" checked> Show Open Interest on payoff chart <span style="color:#d43a2f">■ Call OI</span> <span style="color:#1d9d57">■ Put OI</span></label>
       <canvas id="payoff" width="1000" height="380"></canvas>
       <div class="greek-strip" id="b-greek-strip"></div>
       <div style="margin-top:10px">
@@ -789,25 +798,46 @@ function showTab(which){
   if(which==="dummy") renderDummy();
   if(which==="builder"){ initBuilder(); requestAnimationFrame(function(){drawBuilder();}); setTimeout(drawBuilder,120); }
 }
+function tradeRows(){
+  var rows=[["Stock","Cycle","Status","Entry Date","Entry Time","Exit Date","Exit Time","Expiry","PE Strike","CE Strike","PE Prem","CE Prem","Entry Prem","Exit/Current Prem","Lot Size","Lots","Margin","P&L / MTM","Exit Reason"]];
+  if(!TRADES||!TRADES.positions) return rows;
+  TRADES.positions.forEach(function(x){
+    var cur=(x.status==="closed")?x.exitPrem:((x.curCEPrem!=null&&x.curPEPrem!=null)?+(x.curCEPrem+x.curPEPrem).toFixed(2):"");
+    var pnl=(x.status==="closed")?x.pnl:posMTM(x);
+    rows.push([x.sym,x.cycle,x.status,x.entryDate,x.entryTime||"",x.exitDate||"",x.exitTime||"",x.expiry,x.peStrike,x.ceStrike,x.pePrem,x.cePrem,x.entryPrem,cur,x.lot,x.lots,x.margin,pnl==null?"":Math.round(pnl*100)/100,x.exitReason||""]);
+  });
+  rows.push([]);
+  rows.push(["Benchmark","Position","Status","Entry Prem","Exit/Current Prem","P&L","Exit Date","Exit Reason"]);
+  (TRADES.benchmarks||[]).forEach(function(b){rows.push([b.name,b.position,b.status,b.entryPrem,b.curPrem,b.pnl,b.exitDate||"",b.exitReason||""]);});
+  return rows;
+}
+function ensureTrades(cb){
+  if(TRADES&&TRADES.positions){cb();return;}
+  fetch('trades.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();})
+    .then(function(t){TRADES=t;renderDummy();cb();})
+    .catch(function(){alert('Trade log data could not load — tap Refresh and try export again.');});
+}
 function download(name,content,type){
   var a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([content],{type:type}));
   a.download=name; document.body.appendChild(a); a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},500);
 }
-function exportCSV(){
+function exportCSV(){ensureTrades(function(){
   var csv=tradeRows().map(function(r){return r.map(function(c){
     c=(c==null?"":String(c)); return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;}).join(",");}).join("\n");
   download("sigma-dummy-trades.csv","\ufeff"+csv,"text/csv;charset=utf-8");
-}
-function exportExcel(){
+  if(window.uxToast)uxToast('Trade log CSV downloaded');
+});}
+function exportExcel(){ensureTrades(function(){
   var rows=tradeRows();
   var html="<html><head><meta charset='utf-8'></head><body><table border='1'>"+
     rows.map(function(r,i){return "<tr>"+r.map(function(c){
       return (i===0?"<th>":"<td>")+esc(c==null?"":c)+(i===0?"</th>":"</td>");}).join("")+"</tr>";}).join("")+
     "</table></body></html>";
   download("sigma-dummy-trades.xls",html,"application/vnd.ms-excel;charset=utf-8");
-}
+  if(window.uxToast)uxToast('Trade log Excel downloaded');
+});}
 document.getElementById("export-csv").addEventListener("click",exportCSV);
 document.getElementById("export-xls").addEventListener("click",exportExcel);
 document.getElementById("tabbtn-calc").addEventListener("click",function(){showTab("calc");});
@@ -974,10 +1004,91 @@ function syncBuilderStock(){
   renderChain();
 }
 var CHAIN=null, chainAll=false;
+function oiRowsNear(sym,spot,n){
+  var ch=CHAIN&&CHAIN[sym]; if(!ch||!ch.rows||!ch.rows.length)return[];
+  var rows=ch.rows.slice().sort(function(a,b){return a.k-b.k;});
+  var atm=0,best=1e18; rows.forEach(function(x,i){var d=Math.abs(x.k-spot);if(d<best){best=d;atm=i;}});
+  return rows.slice(Math.max(0,atm-(n||10)),atm+(n||10)+1);
+}
+function maxPain(rows){
+  var best=null,bestLoss=Infinity;
+  rows.forEach(function(r){var loss=0;
+    rows.forEach(function(x){
+      loss+=Math.max(0,r.k-x.k)*((x.ce&&x.ce.oi)||0);
+      loss+=Math.max(0,x.k-r.k)*((x.pe&&x.pe.oi)||0);});
+    if(loss<bestLoss){bestLoss=loss;best=r.k;}});
+  return best;
+}
+function fmtOI(v){if(v>=1e7)return (v/1e7).toFixed(2)+" Cr";if(v>=1e5)return (v/1e5).toFixed(1)+" L";if(v>=1e3)return (v/1e3).toFixed(1)+"k";return String(Math.round(v));}
+function drawOIChart(){
+  var cv=document.getElementById("oi-chart"); if(!cv)return;
+  var r=bRow(); var sum=document.getElementById("oi-summary");
+  var dpr=window.devicePixelRatio||1,W=cv.clientWidth||900,H=320;
+  cv.width=W*dpr;cv.height=H*dpr;var c=cv.getContext("2d");c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+  if(!r||!CHAIN){c.fillStyle="#5b6b7c";c.font="15px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("Loading Open Interest…",W/2,H/2); if(!CHAIN)loadChain(); return;}
+  var rows=oiRowsNear(r.sym,r.spot,10);
+  if(!rows.length){c.fillStyle="#5b6b7c";c.font="15px Segoe UI,system-ui";c.textAlign="center";c.fillText("No OI data for "+r.sym,W/2,H/2);return;}
+  var mp=maxPain(rows);
+  var totCe=rows.reduce(function(a,x){return a+((x.ce&&x.ce.oi)||0);},0);
+  var totPe=rows.reduce(function(a,x){return a+((x.pe&&x.pe.oi)||0);},0);
+  var maxCe=rows.reduce(function(a,x){return ((x.ce&&x.ce.oi)||0)>((a.ce&&a.ce.oi)||0)?x:a;},rows[0]);
+  var maxPe=rows.reduce(function(a,x){return ((x.pe&&x.pe.oi)||0)>((a.pe&&a.pe.oi)||0)?x:a;},rows[0]);
+  if(sum)sum.innerHTML='<span class="chip" style="background:#fdecea">Max Call OI '+maxCe.k.toLocaleString("en-IN")+' · '+fmtOI(maxCe.ce.oi)+'</span>'+
+    '<span class="chip" style="background:#e6f6ec">Max Put OI '+maxPe.k.toLocaleString("en-IN")+' · '+fmtOI(maxPe.pe.oi)+'</span>'+
+    '<span class="chip" style="background:#fff6d8">Max Pain '+(mp==null?"—":mp.toLocaleString("en-IN"))+'</span>'+
+    '<span class="chip" style="background:#e8f4f8">PCR (OI) '+(totCe?(totPe/totCe).toFixed(2):"—")+'</span>'+
+    '<span class="chip" style="background:#eef1f4">Spot '+r.spot.toLocaleString("en-IN")+'</span>';
+  var L=58,R=14,Tp=30,B=46,pw=W-L-R,ph=H-Tp-B;
+  var maxOI=Math.max.apply(null,rows.map(function(x){return Math.max((x.ce&&x.ce.oi)||0,(x.pe&&x.pe.oi)||0);}))||1;
+  c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.strokeStyle="#e6ecf1";
+  for(var g=0;g<=4;g++){var v=maxOI*g/4,y=Tp+ph-ph*g/4;
+    c.beginPath();c.moveTo(L,y);c.lineTo(W-R,y);c.stroke();
+    c.textAlign="right";c.fillText(fmtOI(v),L-6,y+4);}
+  var slot=pw/rows.length,bw=Math.max(3,slot*0.34);
+  rows.forEach(function(x,i){
+    var cx=L+slot*(i+0.5);
+    var ceH=ph*((x.ce&&x.ce.oi)||0)/maxOI, peH=ph*((x.pe&&x.pe.oi)||0)/maxOI;
+    c.fillStyle="rgba(212,58,47,.82)";c.fillRect(cx-bw-1,Tp+ph-ceH,bw,ceH);
+    c.fillStyle="rgba(29,157,87,.82)";c.fillRect(cx+1,Tp+ph-peH,bw,peH);
+    if(x.k===maxCe.k||x.k===maxPe.k){c.fillStyle="#16324a";c.font="bold 10px Segoe UI,system-ui";c.textAlign="center";
+      c.fillText(fmtOI(Math.max((x.ce&&x.ce.oi)||0,(x.pe&&x.pe.oi)||0)),cx,Tp+ph-Math.max(ceH,peH)-5);c.font="11px Segoe UI,system-ui";}
+    c.save();c.translate(cx,H-B+8);c.rotate(-Math.PI/4);c.textAlign="right";
+    c.fillStyle=(Math.abs(x.k-r.spot)===Math.min.apply(null,rows.map(function(z){return Math.abs(z.k-r.spot);}))) ? "#b45309":"#41556b";
+    c.fillText(x.k.toLocaleString("en-IN"),0,0);c.restore();
+  });
+  var lo=rows[0].k,hi=rows[rows.length-1].k;
+  function Xk(k){return L+(k-lo)/Math.max(hi-lo,1)*pw;}
+  if(r.spot>=lo&&r.spot<=hi){c.strokeStyle="#16324a";c.setLineDash([5,4]);c.lineWidth=1.6;
+    c.beginPath();c.moveTo(Xk(r.spot),Tp);c.lineTo(Xk(r.spot),Tp+ph);c.stroke();c.setLineDash([]);
+    c.fillStyle="#16324a";c.font="bold 11px Segoe UI,system-ui";c.textAlign="center";c.fillText("Spot",Xk(r.spot),Tp-8);}
+  if(mp!=null){c.fillStyle="#b45309";c.font="bold 13px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("◆",Xk(mp),Tp-8);}
+  c.fillStyle="#16324a";c.font="bold 14px Segoe UI,system-ui";c.textAlign="left";
+  c.fillText(r.sym+" Open Interest by strike",L,16);
+}
+function drawOIBarsOnPayoff(c,X,lo,hi,Tp,ph){
+  var tgl=document.getElementById("payoff-oi"); if(tgl&&!tgl.checked)return;
+  var r=bRow(); if(!r||!CHAIN||!CHAIN[r.sym])return;
+  var rows=CHAIN[r.sym].rows.filter(function(x){return x.k>=lo&&x.k<=hi;});
+  if(!rows.length)return;
+  var maxOI=Math.max.apply(null,rows.map(function(x){return Math.max((x.ce&&x.ce.oi)||0,(x.pe&&x.pe.oi)||0);}))||1;
+  var spacing=rows.length>1?Math.abs(X(rows[1].k)-X(rows[0].k)):24;
+  var bw=Math.max(2,Math.min(16,spacing*0.34));
+  rows.forEach(function(x){
+    var cx=X(x.k);
+    var ceH=ph*0.92*((x.ce&&x.ce.oi)||0)/maxOI, peH=ph*0.92*((x.pe&&x.pe.oi)||0)/maxOI;
+    c.fillStyle="rgba(212,58,47,.30)";c.fillRect(cx-bw-0.5,Tp+ph-ceH,bw,ceH);
+    c.fillStyle="rgba(29,157,87,.30)";c.fillRect(cx+0.5,Tp+ph-peH,bw,peH);
+  });
+  var mp=maxPain(rows);
+  if(mp!=null&&mp>=lo&&mp<=hi){c.fillStyle="#b45309";c.font="bold 12px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("◆ Max Pain "+mp.toLocaleString("en-IN"),X(mp),Tp+ph-6);}
+}
 function loadChain(cb){
   if(CHAIN){cb&&cb();return;}
   fetch("chain.json?t="+Date.now()).then(function(r){return r.json();})
-    .then(function(j){CHAIN=j.chains||{};renderChain();cb&&cb();})
+    .then(function(j){CHAIN=j.chains||{};renderChain();drawOIChart();if(!document.getElementById('tab-builder').hidden)drawBuilder(false);cb&&cb();})
     .catch(function(){renderChainFallback();});
 }
 function renderChain(){
@@ -1014,7 +1125,7 @@ function renderChain(){
   var totalRows=allRows.length;
   var pages=Math.max(1,Math.ceil(totalRows/chainPerPage));
   if(chainPage>=pages)chainPage=pages-1;
-  document.getElementById("chain-table").innerHTML=h+"</tbody>";
+  document.getElementById("chain-table").innerHTML=h+"</tbody>";drawOIChart();
   var dl=document.getElementById("strike-list");
   if(dl)dl.innerHTML=ch.rows.map(function(x){return '<option value="'+x.k+'">';}).join("");
   var foot=document.getElementById("chain-foot");
@@ -1131,6 +1242,8 @@ function drawBuilder(rerenderLegs){
     var cv0=document.getElementById("payoff"),c0=cv0.getContext("2d");
     var dpr0=window.devicePixelRatio||1,W0=cv0.clientWidth||900;
     cv0.width=W0*dpr0;cv0.height=380*dpr0;c0.scale(dpr0,dpr0);
+    (function(){var L0=76,pw0=W0-L0-14;drawOIBarsOnPayoff(c0,function(s){return L0+(s-lo)/(hi-lo)*pw0;},lo,hi,26,380-26-40);})();
+    c0.fillStyle="rgba(255,255,255,.85)";c0.fillRect(W0/2-230,168,460,34);
     c0.fillStyle="#5b6b7c";c0.font="15px Segoe UI,system-ui";c0.textAlign="center";
     c0.fillText("Please select atleast one leg for chart to plot",W0/2,190);
     renderStats([lo,hi],[0,0]);renderGreeks();renderPnL();return;}
@@ -1154,6 +1267,7 @@ function drawBuilder(rerenderLegs){
   c.setLineDash([]);
   c.font="bold 12px Segoe UI,system-ui";c.fillStyle="#14713c";c.textAlign="center";
   [-3,-2,-1,1,2,3].forEach(function(n){c.fillText((n>0?"+":"")+n+"σ",X(baseSpot+n*sigMove),Tp-8);});
+  drawOIBarsOnPayoff(c,X,lo,hi,Tp,ph);
   c.fillStyle="#16324a";c.font="bold 14px Segoe UI,system-ui";
   c.fillText(r.sym,W/2,16);
   c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.strokeStyle="#e6ecf1";
@@ -1215,12 +1329,16 @@ function drawBuilder(rerenderLegs){
     var t3="Chg. from Spot: ("+((S/baseSpot-1)*100).toFixed(2)+"%)";
     var bx=Math.min(Math.max(X(S)+12,L),W-246);
     c2.fillStyle="rgba(255,255,255,.96)";c2.strokeStyle="#1565c0";
-    c2.beginPath();c2.rect(bx,Tp+8,232,64);c2.fill();c2.stroke();
+    c2.beginPath();c2.rect(bx,Tp+8,232,82);c2.fill();c2.stroke();
     c2.fillStyle="#16324a";c2.textAlign="left";c2.font="bold 12.5px Segoe UI,system-ui";
     c2.fillText(Math.round(S).toLocaleString("en-IN"),bx+10,Tp+26);
     c2.font="12.5px Segoe UI,system-ui";c2.fillStyle="#1565c0";c2.fillText(t1,bx+10,Tp+44);
     c2.fillStyle="#e67e22";c2.fillText(t2,bx+10,Tp+60);
     c2.fillStyle="#5b6b7c";c2.textAlign="right";c2.fillText(t3,bx+222,Tp+26);c2.textAlign="left";
+    (function(){var rr=bRow();var ch=rr&&CHAIN&&CHAIN[rr.sym];if(!ch)return;
+      var nr=ch.rows.reduce(function(a,x){return Math.abs(x.k-S)<Math.abs(a.k-S)?x:a;},ch.rows[0]);
+      c2.fillStyle="#41556b";c2.font="12px Segoe UI,system-ui";
+      c2.fillText("OI @ "+nr.k.toLocaleString("en-IN")+": CE "+fmtOI((nr.ce&&nr.ce.oi)||0)+" · PE "+fmtOI((nr.pe&&nr.pe.oi)||0),bx+10,Tp+78);})();
     c2.strokeStyle="#94a3b8";c2.setLineDash([4,4]);
     c2.beginPath();c2.moveTo(X(S),Tp);c2.lineTo(X(S),H-B);c2.stroke();c2.setLineDash([]);
   };
@@ -1385,7 +1503,7 @@ function initBuilder(){
   var sel=document.getElementById("b-sym");
   sel.innerHTML=DATA.map(function(r){return '<option value="'+r.sym+'">'+r.sym+"</option>";}).join("");
   sel.value="NIFTY";
-  sel.addEventListener("change",function(){bLegs=[];bSel=-1;bZoom=null;drawBuilder._cache=null;syncBuilderStock();renderLegs();drawBuilder();}); /* symbol switch clears legs: old strikes invalid under new underlying */
+  sel.addEventListener("change",function(){bLegs=[];bSel=-1;bZoom=null;drawBuilder._cache=null;syncBuilderStock();loadChain();drawOIChart();renderLegs();drawBuilder();}); /* deployed strategies untouched */ /* symbol switch clears legs: old strikes invalid under new underlying */
   document.querySelectorAll("[data-dir]").forEach(function(el){
     el.addEventListener("click",function(){
       bDir=this.getAttribute("data-dir");
@@ -1422,6 +1540,9 @@ function initBuilder(){
     document.getElementById("b-banner").hidden=true;
     bLegs.push({side:bForm.side,typ:bForm.typ,strike:k,prem:prem,lots:lots,on:true});
     bSel=bLegs.length-1;renderLegs();drawBuilder();});
+  document.getElementById("oi-toggle").addEventListener("click",function(){
+    var w=document.getElementById("oi-wrap");w.hidden=!w.hidden;if(!w.hidden){loadChain();drawOIChart();}});
+  document.getElementById("payoff-oi").addEventListener("change",function(){drawBuilder(false);});
   document.getElementById("chain-toggle").addEventListener("click",function(){
     var w=document.getElementById("chain-wrap");w.hidden=!w.hidden;if(!w.hidden)loadChain();});
   document.getElementById("chain-near").addEventListener("click",function(){
@@ -1809,20 +1930,38 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
 </style>
 <script id="sigma-deploy-js">
 (function(){
-  var KEY='sigma-deployed';
-  function load(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return[]}}
-  function save(a){try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){}}
+  var KEY='sigma-deployed', BAK='sigma-deployed-backup-v2';
+  function parseArr(raw){try{var v=JSON.parse(raw||'[]');return Array.isArray(v)?v:null;}catch(e){return null;}}
+  function load(){
+    var a=parseArr(localStorage.getItem(KEY));
+    if(a&&a.length)return a;
+    var b=parseArr(localStorage.getItem(BAK));
+    if(b&&b.length){try{localStorage.setItem(KEY,JSON.stringify(b));}catch(e){}return b;}
+    return a||[];
+  }
+  function save(a,allowShrink){
+    /* Never let a failed/empty load wipe deployed strategies: shrinking
+       (delete/close) must pass allowShrink explicitly. */
+    var cur=load();
+    if(!allowShrink&&a.length<cur.length){console.warn('Sigma: blocked deployed-strategy shrink',cur.length,'->',a.length);return cur;}
+    try{localStorage.setItem(KEY,JSON.stringify(a));localStorage.setItem(BAK,JSON.stringify(a));}catch(e){
+      alert('Browser storage is unavailable/full — deployed strategy could not be saved permanently. Please allow site storage / exit private mode.');}
+    /* read-back verify */
+    var back=parseArr(localStorage.getItem(KEY));
+    if(!back||back.length!==a.length){try{localStorage.setItem(BAK,JSON.stringify(a));}catch(e){}}
+    return a;
+  }
   var saveBtn=document.getElementById('b-save');
   if(saveBtn){saveBtn.style.display='';saveBtn.textContent='🚀 Deploy Strategy';
     saveBtn.style.cssText='background:linear-gradient(135deg,#0b6e4f,#0e9f6e);color:#fff;border:0;border-radius:999px;padding:11px 28px;font-weight:800;letter-spacing:.04em;box-shadow:0 6px 18px rgba(11,110,79,.35);cursor:pointer';saveBtn.title='Deploy current Builder legs and track live P&L';
-    saveBtn.onclick=function(ev){ev.stopImmediatePropagation();deploy();};
+    saveBtn.addEventListener('click',function(ev){ev.stopImmediatePropagation();ev.preventDefault();deploy();},true);
   }
   var panel=document.createElement('div');panel.id='deploy-panel';
   panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'+
     '<h3>My Deployed Strategies — live P&amp;L</h3>'+
     '<button type="button" class="reset-btn" id="dep-refresh">↻ Refresh P&amp;L</button></div>'+
     '<div id="dep-total" style="margin-top:6px;font-weight:700"></div><div id="dep-list"></div>'+
-    '<p style="color:#71808f;font-size:12px;margin:10px 0 0">Build legs above, tap DEPLOY STRATEGY — entry premiums lock in. P&amp;L marks to live chain premiums (illiquid/wide-spread legs at executable bid/ask) (refreshes with Sigma data, every 10 min in market hours). Stored in this browser.</p>';
+    '<p style="color:#71808f;font-size:12px;margin:10px 0 0">Build legs above, tap DEPLOY STRATEGY — entry premiums lock in. P&amp;L marks to live chain premiums (illiquid/wide-spread legs at executable bid/ask) (refreshes with Sigma data, every 10 min in market hours). Saved permanently in this browser (with backup) until you Delete — survives reload, symbol switch and Reset.</p>';
   var tab=document.getElementById('tab-builder');
   if(tab)tab.appendChild(panel);
   function deploy(){
@@ -1879,7 +2018,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     }).join('');
     tot.innerHTML='Total open P&amp;L: <span class="'+(grand>=0?'dep-pos':'dep-neg')+'">'+fmt(grand)+'</span>';
     list.querySelectorAll('[data-dep-del]').forEach(function(b){b.onclick=function(){
-      var a2=load();a2.splice(+b.getAttribute('data-dep-del'),1);save(a2);refresh();};});
+      if(!confirm('Delete this deployed strategy permanently?'))return;var a2=load();a2.splice(+b.getAttribute('data-dep-del'),1);save(a2,true);refresh();};});
     list.querySelectorAll('[data-dep-close]').forEach(function(b){b.onclick=function(){
       var a2=load(),d=a2[+b.getAttribute('data-dep-close')];
       d.legs.forEach(function(l){var cur=null;
@@ -1888,7 +2027,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
           else{var row=lastChain[d.sym].rows.find(function(x){return x.k===l.strike});
             if(row){var o=l.typ==='CE'?row.ce:row.pe;var ep=(typeof execPrem==='function')?execPrem(o,l.side==='SELL'?'BUY':'SELL'):null;if(ep>0)cur=ep;}}}
         l.exitPrem=(cur===null?l.prem:cur);});
-      d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');save(a2);refresh();};});
+      d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');save(a2,true);refresh();};});
   }
   var lastChain=null;
   function refresh(){
