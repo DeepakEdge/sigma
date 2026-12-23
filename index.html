@@ -410,10 +410,23 @@
   </div>
   <div style="margin-top:14px">
     <button type="button" class="chain-bar" id="oi-toggle">Open Interest Chart ▾</button>
-    <div id="oi-wrap">
-      <div id="oi-summary" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px;font-size:13px;font-weight:700;color:#16324a"></div>
-      <canvas id="oi-chart" width="1000" height="320" style="width:100%;height:320px;display:block"></canvas>
-      <p style="color:#71808f;font-size:12px;margin:4px 0 0"><span style="color:#d43a2f">■</span> Call OI (resistance) &nbsp;<span style="color:#1d9d57">■</span> Put OI (support) &nbsp;·&nbsp; dashed = spot · ◆ = max pain. Near strikes around spot, live chain OI.</p>
+    <div id="oi-wrap" style="position:relative">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 2px;align-items:center">
+        <button type="button" class="reset-btn" data-oi-view="oi">Open Interest</button>
+        <button type="button" class="reset-btn" data-oi-view="buildup">OI Buildup</button>
+        <button type="button" class="reset-btn" data-oi-view="maxpain">Max Pain Curve</button>
+        <span style="margin-left:auto;display:flex;flex-wrap:wrap;gap:6px" id="oi-legend">
+          <button type="button" class="reset-btn" data-oi-series="ce" title="Click to show/hide"><span style="color:#1d9d57">■</span> Call OI</button>
+          <button type="button" class="reset-btn" data-oi-series="pe" title="Click to show/hide"><span style="color:#d43a2f">■</span> Put OI</button>
+          <button type="button" class="reset-btn" data-oi-series="pcr" title="Click to show/hide"><span style="color:#1565c0">━</span> PCR</button>
+          <button type="button" class="reset-btn" data-oi-series="ceLtp" title="Click to show/hide"><span style="color:#1d9d57">━</span> Call LTP</button>
+          <button type="button" class="reset-btn" data-oi-series="peLtp" title="Click to show/hide"><span style="color:#d43a2f">━</span> Put LTP</button>
+        </span>
+      </div>
+      <div id="oi-summary" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px;font-size:13px;font-weight:700;color:#16324a"></div>
+      <canvas id="oi-chart" width="1000" height="540" style="width:100%;height:540px;display:block;cursor:crosshair"></canvas>
+      <div id="oi-tip" hidden style="position:absolute;z-index:40;pointer-events:none;background:rgba(255,255,255,.97);border:1px solid #1565c0;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#16324a;box-shadow:0 8px 22px rgba(15,23,42,.16);min-width:190px"></div>
+      <p style="color:#71808f;font-size:12px;margin:4px 0 0"><span style="color:#1d9d57">■</span> Call OI &nbsp;<span style="color:#d43a2f">■</span> Put OI (Opstra colours) &nbsp;·&nbsp; <span style="color:#1565c0">━</span> PCR per strike (right axis) &nbsp;·&nbsp; dashed = spot · dotted = ATM · ◆ max pain · ◇ modified max pain (OI weighted toward spot). Click legend to show/hide a series; hover for strike detail. Near strikes around spot, live chain OI.</p>
     </div>
   </div>
 </div>
@@ -443,7 +456,7 @@
       <button type="button" data-ctab="pnl">P&amp;L</button>
     </div>
     <div id="ctab-payoff">
-      <label style="font-size:13px;font-weight:700;color:#41556b;display:block;margin-bottom:6px"><input type="checkbox" id="payoff-oi" checked> Show Open Interest on payoff chart <span style="color:#d43a2f">■ Call OI</span> <span style="color:#1d9d57">■ Put OI</span></label>
+      <label style="font-size:13px;font-weight:700;color:#41556b;display:block;margin-bottom:6px"><input type="checkbox" id="payoff-oi" checked> Show Open Interest on payoff chart <span style="color:#1d9d57">■ Call OI</span> <span style="color:#d43a2f">■ Put OI</span></label>
       <canvas id="payoff" width="1000" height="380"></canvas>
       <div class="greek-strip" id="b-greek-strip"></div>
       <div style="margin-top:10px">
@@ -1042,53 +1055,295 @@ function maxPain(rows){
   return best;
 }
 function fmtOI(v){if(v>=1e7)return (v/1e7).toFixed(2)+" Cr";if(v>=1e5)return (v/1e5).toFixed(1)+" L";if(v>=1e3)return (v/1e3).toFixed(1)+"k";return String(Math.round(v));}
+var OI_VIEW='oi', OI_SHOW={ce:1,pe:1,pcr:1,ceLtp:1,peLtp:1}, OI_HOVER=-1, CHAIN_PREV=null;
+function payoutAt(rows,S){
+  var loss=0;
+  rows.forEach(function(x){
+    loss+=Math.max(0,S-x.k)*((x.ce&&x.ce.oi)||0);
+    loss+=Math.max(0,x.k-S)*((x.pe&&x.pe.oi)||0);});
+  return loss;
+}
+function modifiedMaxPain(rows,spot){
+  /* Sigma formula (Opstra's exact weighting is unpublished): OI weighted
+     toward spot, w=1/(1+|K-spot|/(2% of spot)), then least weighted payout. */
+  var best=null,bestLoss=Infinity,scale=Math.max(spot*0.02,1);
+  rows.forEach(function(r){var loss=0;
+    rows.forEach(function(x){
+      var w=1/(1+Math.abs(x.k-spot)/scale);
+      loss+=Math.max(0,r.k-x.k)*((x.ce&&x.ce.oi)||0)*w;
+      loss+=Math.max(0,x.k-r.k)*((x.pe&&x.pe.oi)||0)*w;});
+    if(loss<bestLoss){bestLoss=loss;best=r.k;}});
+  return best;
+}
+function oiHasPrev(rows){
+  return rows.some(function(x){
+    return (x.ce&&x.ce.oi_chg!=null)||(x.pe&&x.pe.oi_chg!=null);});
+}
+function syncOIControls(){
+  document.querySelectorAll('[data-oi-view]').forEach(function(b){
+    var on=b.getAttribute('data-oi-view')===OI_VIEW;
+    b.style.background=on?'#16324a':'#fff';b.style.color=on?'#fff':'#41556b';
+    b.style.borderColor=on?'#16324a':'#b9c6d2';});
+  document.querySelectorAll('[data-oi-series]').forEach(function(b){
+    var on=!!OI_SHOW[b.getAttribute('data-oi-series')];
+    b.style.opacity=on?'1':'0.38';b.setAttribute('aria-pressed',on?'true':'false');});
+}
+(function wireOIControls(){
+  document.querySelectorAll('[data-oi-view]').forEach(function(b){
+    b.addEventListener('click',function(){OI_VIEW=b.getAttribute('data-oi-view');
+      OI_HOVER=-1;syncOIControls();drawOIChart();});});
+  document.querySelectorAll('[data-oi-series]').forEach(function(b){
+    b.addEventListener('click',function(){var k=b.getAttribute('data-oi-series');
+      OI_SHOW[k]=OI_SHOW[k]?0:1;syncOIControls();drawOIChart();});});
+  syncOIControls();
+})();
 function drawOIChart(){
   var cv=document.getElementById("oi-chart"); if(!cv)return;
   var r=bRow(); var sum=document.getElementById("oi-summary");
-  var dpr=window.devicePixelRatio||1,W=cv.clientWidth||900,H=320;
+  var tip=document.getElementById("oi-tip");
+  var dpr=window.devicePixelRatio||1,W=cv.clientWidth||900,H=540;
   cv.width=W*dpr;cv.height=H*dpr;var c=cv.getContext("2d");c.scale(dpr,dpr);c.clearRect(0,0,W,H);
   if(!r||!CHAIN){c.fillStyle="#5b6b7c";c.font="15px Segoe UI,system-ui";c.textAlign="center";
     c.fillText("Loading Open Interest…",W/2,H/2); if(!CHAIN)loadChain(); return;}
+  var allOI=(CHAIN[r.sym]&&CHAIN[r.sym].rows)||[];
   var rows=oiRowsNear(r.sym,r.spot,(cv.clientWidth||900)<560?6:10);
-  if(!rows.length){c.fillStyle="#5b6b7c";c.font="15px Segoe UI,system-ui";c.textAlign="center";c.fillText("No OI data for "+r.sym,W/2,H/2);return;}
-  var allOI=(CHAIN[r.sym]&&CHAIN[r.sym].rows)||rows;
-  var mp=maxPain(allOI);
+  if(!rows.length){c.fillStyle="#5b6b7c";c.font="15px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("No OI data for "+r.sym,W/2,H/2);return;}
+  var mp=maxPain(allOI), mmp=modifiedMaxPain(allOI,r.spot);
   var totCe=allOI.reduce(function(a,x){return a+((x.ce&&x.ce.oi)||0);},0);
   var totPe=allOI.reduce(function(a,x){return a+((x.pe&&x.pe.oi)||0);},0);
   var maxCe=allOI.reduce(function(a,x){return ((x.ce&&x.ce.oi)||0)>((a.ce&&a.ce.oi)||0)?x:a;},allOI[0]);
   var maxPe=allOI.reduce(function(a,x){return ((x.pe&&x.pe.oi)||0)>((a.pe&&a.pe.oi)||0)?x:a;},allOI[0]);
-  if(sum)sum.innerHTML='<span class="chip" style="background:#fdecea">Max Call OI '+maxCe.k.toLocaleString("en-IN")+' · '+fmtOI(maxCe.ce.oi)+'</span>'+
-    '<span class="chip" style="background:#e6f6ec">Max Put OI '+maxPe.k.toLocaleString("en-IN")+' · '+fmtOI(maxPe.pe.oi)+'</span>'+
+  var hasPrev=oiHasPrev(allOI);
+  if(sum)sum.innerHTML='<span class="chip" style="background:#e6f6ec">Max Call OI '+maxCe.k.toLocaleString("en-IN")+' · '+fmtOI(maxCe.ce.oi)+'</span>'+
+    '<span class="chip" style="background:#fdecea">Max Put OI '+maxPe.k.toLocaleString("en-IN")+' · '+fmtOI(maxPe.pe.oi)+'</span>'+
     '<span class="chip" style="background:#fff6d8">Max Pain '+(mp==null?"—":mp.toLocaleString("en-IN"))+'</span>'+
+    '<span class="chip" style="background:#f3e8fd" title="OI weighted toward spot — Sigma formula">Modified Max Pain '+(mmp==null?"—":mmp.toLocaleString("en-IN"))+'</span>'+
     '<span class="chip" style="background:#e8f4f8">PCR (OI, full chain) '+(totCe?(totPe/totCe).toFixed(2):"—")+'</span>'+
-    '<span class="chip" style="background:#eef1f4">Spot '+r.spot.toLocaleString("en-IN")+'</span>';
-  var L=58,R=14,Tp=30,B=46,pw=W-L-R,ph=H-Tp-B;
-  var maxOI=Math.max.apply(null,rows.map(function(x){return Math.max((x.ce&&x.ce.oi)||0,(x.pe&&x.pe.oi)||0);}))||1;
-  c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.strokeStyle="#e6ecf1";
-  for(var g=0;g<=4;g++){var v=maxOI*g/4,y=Tp+ph-ph*g/4;
-    c.beginPath();c.moveTo(L,y);c.lineTo(W-R,y);c.stroke();
-    c.textAlign="right";c.fillText(fmtOI(v),L-6,y+4);}
+    '<span class="chip" style="background:#eef1f4">Spot '+r.spot.toLocaleString("en-IN")+'</span>'+
+    (hasPrev?'<span class="chip" style="background:#eef6f1">ΔOI vs '+(CHAIN_PREV||"prev close")+'</span>':'');
+  var L=58,R=46,pw=W-L-R;
   var slot=pw/rows.length,bw=Math.max(3,slot*0.34);
-  rows.forEach(function(x,i){
-    var cx=L+slot*(i+0.5);
-    var ceH=ph*((x.ce&&x.ce.oi)||0)/maxOI, peH=ph*((x.pe&&x.pe.oi)||0)/maxOI;
-    c.fillStyle="rgba(212,58,47,.82)";c.fillRect(cx-bw-1,Tp+ph-ceH,bw,ceH);
-    c.fillStyle="rgba(29,157,87,.82)";c.fillRect(cx+1,Tp+ph-peH,bw,peH);
-    if(x.k===maxCe.k||x.k===maxPe.k){c.fillStyle="#16324a";c.font="bold 10px Segoe UI,system-ui";c.textAlign="center";
-      c.fillText(fmtOI(Math.max((x.ce&&x.ce.oi)||0,(x.pe&&x.pe.oi)||0)),cx,Tp+ph-Math.max(ceH,peH)-5);c.font="11px Segoe UI,system-ui";}
-    c.save();c.translate(cx,H-B+8);c.rotate(-Math.PI/4);c.textAlign="right";
-    c.fillStyle=(Math.abs(x.k-r.spot)===Math.min.apply(null,rows.map(function(z){return Math.abs(z.k-r.spot);}))) ? "#b45309":"#41556b";
-    c.fillText(x.k.toLocaleString("en-IN"),0,0);c.restore();
-  });
-  var lo=rows[0].k,hi=rows[rows.length-1].k;
-  function Xk(k){return L+(k-lo)/Math.max(hi-lo,1)*pw;}
-  if(r.spot>=lo&&r.spot<=hi){c.strokeStyle="#16324a";c.setLineDash([5,4]);c.lineWidth=1.6;
-    c.beginPath();c.moveTo(Xk(r.spot),Tp);c.lineTo(Xk(r.spot),Tp+ph);c.stroke();c.setLineDash([]);
-    c.fillStyle="#16324a";c.font="bold 11px Segoe UI,system-ui";c.textAlign="center";c.fillText("Spot",Xk(r.spot),Tp-8);}
-  if(mp!=null){c.fillStyle="#b45309";c.font="bold 13px Segoe UI,system-ui";c.textAlign="center";
-    c.fillText("◆",Xk(mp),Tp-8);}
+  var step=rows.length>1?Math.abs(rows[1].k-rows[0].k):1;
+  function cx(i){return L+slot*(i+0.5);}
+  function Xk(k){return cx(0)+(k-rows[0].k)/Math.max(step,1)*slot;}
+  function paneLabel(txt,y){c.fillStyle="#16324a";c.font="bold 12.5px Segoe UI,system-ui";
+    c.textAlign="left";c.fillText(txt,L,y);}
+  function xLabels(yTop){
+    rows.forEach(function(x,i){
+      c.save();c.translate(cx(i),yTop);c.rotate(-Math.PI/4);c.textAlign="right";
+      var isAtm=Math.abs(x.k-r.spot)===Math.min.apply(null,rows.map(function(z){return Math.abs(z.k-r.spot);}));
+      c.fillStyle=isAtm?"#b45309":"#41556b";c.font=(isAtm?"bold ":"")+"11px Segoe UI,system-ui";
+      c.fillText(x.k.toLocaleString("en-IN"),0,0);c.restore();});
+  }
+  function spotAtmLines(y1,y2){
+    var atmK=rows.reduce(function(a,x){return Math.abs(x.k-r.spot)<Math.abs(a.k-r.spot)?x:a;},rows[0]).k;
+    if(Math.abs(Xk(atmK)-Xk(r.spot))>3){c.strokeStyle="#b45309";c.setLineDash([2,4]);c.lineWidth=1.2;
+      c.beginPath();c.moveTo(Xk(atmK),y1);c.lineTo(Xk(atmK),y2);c.stroke();c.setLineDash([]);
+      c.fillStyle="#b45309";c.font="bold 10.5px Segoe UI,system-ui";c.textAlign="center";
+      c.fillText("ATM",Xk(atmK),y1-4);}
+    c.strokeStyle="#16324a";c.setLineDash([5,4]);c.lineWidth=1.6;
+    c.beginPath();c.moveTo(Xk(r.spot),y1);c.lineTo(Xk(r.spot),y2);c.stroke();c.setLineDash([]);
+    c.fillStyle="#16324a";c.font="bold 11px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("Spot",Xk(r.spot),y1-4);
+  }
   c.fillStyle="#16324a";c.font="bold 14px Segoe UI,system-ui";c.textAlign="left";
-  c.fillText(r.sym+" Open Interest by strike",L,16);
+  c.fillText(r.sym+(OI_VIEW==='buildup'?" OI Buildup":OI_VIEW==='maxpain'?" Max Pain payout curve":" Open Interest by strike"),L,16);
+
+  if(OI_VIEW==='maxpain'){
+    if(tip)tip.hidden=true;
+    var pts=allOI.slice().sort(function(a,b){return a.k-b.k;})
+      .map(function(x){return {k:x.k,v:payoutAt(allOI,x.k)};});
+    var vmax=Math.max.apply(null,pts.map(function(p){return p.v;}))||1;
+    var y1=44,y2=452;
+    function MX(k){return L+(k-pts[0].k)/Math.max(pts[pts.length-1].k-pts[0].k,1)*pw;}
+    function MY(v){return y2-(v/vmax)*(y2-y1);}
+    c.font="11px Segoe UI,system-ui";
+    for(var g=0;g<=4;g++){var gv=vmax*g/4,gy=MY(gv);
+      c.strokeStyle="#e6ecf1";c.beginPath();c.moveTo(L,gy);c.lineTo(W-R,gy);c.stroke();
+      c.fillStyle="#5b6b7c";c.textAlign="right";
+      c.fillText("₹"+(gv/1e7).toFixed(gv>=1e9?0:1)+" Cr",L-6,gy+4);}
+    c.beginPath();pts.forEach(function(p,i){i?c.lineTo(MX(p.k),MY(p.v)):c.moveTo(MX(p.k),MY(p.v));});
+    c.lineTo(MX(pts[pts.length-1].k),y2);c.lineTo(MX(pts[0].k),y2);c.closePath();
+    c.fillStyle="rgba(21,101,192,.13)";c.fill();
+    c.beginPath();pts.forEach(function(p,i){i?c.lineTo(MX(p.k),MY(p.v)):c.moveTo(MX(p.k),MY(p.v));});
+    c.strokeStyle="#1565c0";c.lineWidth=2.2;c.stroke();c.lineWidth=1;
+    [[mp,"◆ Max Pain","#b45309"],[mmp,"◇ Modified","#7c3aed"]].forEach(function(m){
+      if(m[0]==null)return;var mv=payoutAt(allOI,m[0]);
+      c.fillStyle=m[2];c.beginPath();c.arc(MX(m[0]),MY(mv),5,0,7);c.fill();
+      c.font="bold 12px Segoe UI,system-ui";c.textAlign="center";
+      c.fillText(m[1]+" "+m[0].toLocaleString("en-IN"),MX(m[0]),MY(mv)-12);});
+    if(r.spot>=pts[0].k&&r.spot<=pts[pts.length-1].k){
+      c.strokeStyle="#16324a";c.setLineDash([5,4]);
+      c.beginPath();c.moveTo(MX(r.spot),y1);c.lineTo(MX(r.spot),y2);c.stroke();c.setLineDash([]);
+      c.fillStyle="#16324a";c.font="bold 11px Segoe UI,system-ui";c.textAlign="center";
+      c.fillText("Spot "+r.spot.toLocaleString("en-IN"),MX(r.spot),y1-6);}
+    c.fillStyle="#41556b";c.font="11px Segoe UI,system-ui";c.textAlign="center";
+    for(var xi=0;xi<=6;xi++){var xk=pts[0].k+(pts[pts.length-1].k-pts[0].k)*xi/6;
+      c.fillText(Math.round(xk).toLocaleString("en-IN"),MX(xk),y2+18);}
+    c.fillText("Expiry price → writer payout = Σ OI × intrinsic (₹ Cr per share-unit; multiply by lot for ₹)",L+pw/2,y2+40);
+    cv.onmousemove=null;cv.onmouseleave=null;return;
+  }
+
+  if(OI_VIEW==='buildup'){
+    if(tip)tip.hidden=true;
+    if(!hasPrev){
+      c.fillStyle="#5b6b7c";c.font="15px Segoe UI,system-ui";c.textAlign="center";
+      c.fillText("OI Buildup needs previous-day OI + LTP.",W/2,220);
+      c.font="13px Segoe UI,system-ui";
+      c.fillText("Snapshot capture is now in the refresh pipeline (seeded from 23 Dec close) —",W/2,248);
+      c.fillText("buildup quadrants appear from the next trading day's refresh, same expiry.",W/2,270);
+      cv.onmousemove=null;cv.onmouseleave=null;return;
+    }
+    var bpts=[];
+    oiRowsNear(r.sym,r.spot,15).forEach(function(x){
+      ['ce','pe'].forEach(function(side){var o=x[side];
+        if(o&&o.oi_chg!=null&&o.ltp_chg_pct!=null)
+          bpts.push({k:x.k,side:side,dx:Math.max(-60,Math.min(60,o.ltp_chg_pct)),dy:o.oi_chg});});});
+    var bx1=L+30,bx2=W-R-10,by1=56,by2=452,bxc=(bx1+bx2)/2,byc=(by1+by2)/2;
+    var dymax=Math.max.apply(null,bpts.map(function(p){return Math.abs(p.dy);}).concat([1]));
+    c.fillStyle="rgba(29,157,87,.07)";c.fillRect(bxc,by1,bx2-bxc,byc-by1);
+    c.fillStyle="rgba(212,58,47,.07)";c.fillRect(bx1,by1,bxc-bx1,byc-by1);
+    c.fillStyle="rgba(212,58,47,.04)";c.fillRect(bx1,byc,bxc-bx1,by2-byc);
+    c.fillStyle="rgba(29,157,87,.04)";c.fillRect(bxc,byc,bx2-bxc,by2-byc);
+    c.strokeStyle="#94a3b8";c.beginPath();c.moveTo(bxc,by1);c.lineTo(bxc,by2);
+    c.moveTo(bx1,byc);c.lineTo(bx2,byc);c.stroke();
+    c.font="bold 12px Segoe UI,system-ui";c.fillStyle="#14713c";c.textAlign="right";
+    c.fillText("LONG BUILDUP  price↑ OI↑",bx2-8,by1+18);
+    c.fillStyle="#b91c1c";c.textAlign="left";c.fillText("SHORT BUILDUP  price↓ OI↑",bx1+8,by1+18);
+    c.fillText("LONG UNWINDING  price↓ OI↓",bx1+8,by2-10);
+    c.fillStyle="#14713c";c.textAlign="right";c.fillText("SHORT COVERING  price↑ OI↓",bx2-8,by2-10);
+    bpts.forEach(function(p){
+      var px=bxc+(p.dx/60)*(bx2-bxc-14)*(p.dx>=0?1:1);
+      px=bxc+(p.dx/60)*((bx2-bx1)/2-14);
+      var py=byc-(p.dy/dymax)*((by2-by1)/2-16);
+      c.fillStyle=p.side==='ce'?"rgba(29,157,87,.85)":"rgba(212,58,47,.85)";
+      c.beginPath();c.arc(px,py,4.5,0,7);c.fill();});
+    bpts.slice().sort(function(a,b){return Math.abs(b.dy)-Math.abs(a.dy);}).slice(0,6)
+      .forEach(function(p){
+        var px=bxc+(p.dx/60)*((bx2-bx1)/2-14),py=byc-(p.dy/dymax)*((by2-by1)/2-16);
+        c.fillStyle="#16324a";c.font="bold 11px Segoe UI,system-ui";c.textAlign="center";
+        c.fillText(p.k.toLocaleString("en-IN")+p.side.toUpperCase(),px,py-8);});
+    c.fillStyle="#41556b";c.font="11.5px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("x: option LTP change % vs "+(CHAIN_PREV||"prev close")+" (capped ±60%) · y: OI change · ● Call  ● Put (near strikes)",L+pw/2,by2+26);
+    cv.onmousemove=null;cv.onmouseleave=null;return;
+  }
+
+  /* ---- Pane 1: OI bars + PCR line ---- */
+  var p1t=40,p1b=238;
+  paneLabel("Open Interest + PCR",p1t-12);
+  var maxOI=Math.max.apply(null,rows.map(function(x){
+    return Math.max(OI_SHOW.ce?((x.ce&&x.ce.oi)||0):0,OI_SHOW.pe?((x.pe&&x.pe.oi)||0):0);}))||1;
+  c.font="11px Segoe UI,system-ui";
+  for(var g1=0;g1<=4;g1++){var v1=maxOI*g1/4,y1g=p1b-(p1b-p1t)*g1/4;
+    c.strokeStyle="#e6ecf1";c.beginPath();c.moveTo(L,y1g);c.lineTo(W-R,y1g);c.stroke();
+    c.fillStyle="#5b6b7c";c.textAlign="right";c.fillText(fmtOI(v1),L-6,y1g+4);
+    if(OI_SHOW.pcr){c.textAlign="left";c.fillStyle="#1565c0";
+      c.fillText((3*g1/4).toFixed(2),W-R+6,y1g+4);}}
+  if(OI_SHOW.pcr){c.fillStyle="#1565c0";c.font="bold 10.5px Segoe UI,system-ui";
+    c.textAlign="left";c.fillText("PCR",W-R+6,p1t-12);}
+  rows.forEach(function(x,i){
+    if(OI_HOVER===i){c.fillStyle="rgba(21,101,192,.08)";
+      c.fillRect(L+slot*i,p1t,slot,p1b-p1t);}
+    var ceH=(p1b-p1t)*((x.ce&&x.ce.oi)||0)/maxOI, peH=(p1b-p1t)*((x.pe&&x.pe.oi)||0)/maxOI;
+    if(OI_SHOW.ce){c.fillStyle="rgba(29,157,87,.82)";c.fillRect(cx(i)-bw-1,p1b-ceH,bw,ceH);}
+    if(OI_SHOW.pe){c.fillStyle="rgba(212,58,47,.82)";c.fillRect(cx(i)+1,p1b-peH,bw,peH);}
+    if(x.k===maxCe.k||x.k===maxPe.k){c.fillStyle="#16324a";c.font="bold 10px Segoe UI,system-ui";
+      c.textAlign="center";
+      c.fillText(fmtOI(Math.max((x.ce&&x.ce.oi)||0,(x.pe&&x.pe.oi)||0)),cx(i),
+        p1b-Math.max(OI_SHOW.ce?ceH:0,OI_SHOW.pe?peH:0)-5);c.font="11px Segoe UI,system-ui";}
+  });
+  if(OI_SHOW.pcr){
+    c.strokeStyle="#1565c0";c.lineWidth=2;c.beginPath();var started=false;
+    rows.forEach(function(x,i){
+      var ce=(x.ce&&x.ce.oi)||0,pe=(x.pe&&x.pe.oi)||0;
+      if(!ce)return;
+      var pcr=Math.min(pe/ce,3),py=p1b-(pcr/3)*(p1b-p1t);
+      started?c.lineTo(cx(i),py):c.moveTo(cx(i),py);started=true;});
+    c.stroke();c.lineWidth=1;
+    rows.forEach(function(x,i){
+      var ce=(x.ce&&x.ce.oi)||0,pe=(x.pe&&x.pe.oi)||0;if(!ce)return;
+      var pcr=Math.min(pe/ce,3),py=p1b-(pcr/3)*(p1b-p1t);
+      c.fillStyle="#1565c0";c.beginPath();c.arc(cx(i),py,2.6,0,7);c.fill();});
+  }
+  spotAtmLines(p1t,p1b);
+  if(mp!=null&&mp>=rows[0].k&&mp<=rows[rows.length-1].k){
+    c.fillStyle="#b45309";c.font="bold 13px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("◆",Xk(mp),p1t-24);}
+  if(mmp!=null&&mmp>=rows[0].k&&mmp<=rows[rows.length-1].k&&mmp!==mp){
+    c.fillStyle="#7c3aed";c.font="bold 13px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("◇",Xk(mmp),p1t-24);}
+
+  /* ---- Pane 2: Change in OI ---- */
+  var p2t=282,p2b=378,p2c=(p2t+p2b)/2;
+  paneLabel(hasPrev?("Change in OI vs "+(CHAIN_PREV||"prev close")):"Change in OI",p2t-10);
+  c.strokeStyle="#e6ecf1";c.strokeRect(L,p2t,pw,p2b-p2t);
+  if(hasPrev){
+    var maxChg=Math.max.apply(null,rows.map(function(x){
+      return Math.max(Math.abs((x.ce&&x.ce.oi_chg)||0),Math.abs((x.pe&&x.pe.oi_chg)||0));}))||1;
+    c.strokeStyle="#94a3b8";c.beginPath();c.moveTo(L,p2c);c.lineTo(W-R,p2c);c.stroke();
+    c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.textAlign="right";
+    c.fillText("+"+fmtOI(maxChg),L-6,p2t+10);c.fillText("−"+fmtOI(maxChg),L-6,p2b);
+    rows.forEach(function(x,i){
+      [['ce',-bw-1,"rgba(29,157,87,.82)"],['pe',1,"rgba(212,58,47,.82)"]].forEach(function(cfg){
+        if(!OI_SHOW[cfg[0]])return;
+        var ch=(x[cfg[0]]&&x[cfg[0]].oi_chg)||0;
+        var hh=(p2c-p2t-4)*ch/maxChg;
+        c.fillStyle=cfg[2];c.fillRect(cx(i)+cfg[1],hh>=0?p2c-hh:p2c,bw,Math.abs(hh));});});
+    spotAtmLines(p2t,p2b);
+  }else{
+    c.fillStyle="#5b6b7c";c.font="13px Segoe UI,system-ui";c.textAlign="center";
+    c.fillText("Waiting for previous-day snapshot — capture added to refresh pipeline (seeded 23 Dec close);",L+pw/2,p2c-6);
+    c.fillText("change-in-OI appears from the next trading day's refresh, same expiry.",L+pw/2,p2c+14);
+  }
+
+  /* ---- Pane 3: Call/Put LTP ---- */
+  var p3t=418,p3b=492;
+  paneLabel("Call / Put LTP (₹)",p3t-10);
+  c.strokeStyle="#e6ecf1";c.strokeRect(L,p3t,pw,p3b-p3t);
+  var maxLtp=Math.max.apply(null,rows.map(function(x){
+    return Math.max(OI_SHOW.ceLtp?((x.ce&&x.ce.ltp)||0):0,OI_SHOW.peLtp?((x.pe&&x.pe.ltp)||0):0);}))||1;
+  c.font="11px Segoe UI,system-ui";c.fillStyle="#5b6b7c";c.textAlign="right";
+  c.fillText("₹"+Math.round(maxLtp).toLocaleString("en-IN"),L-6,p3t+10);
+  c.fillText("₹0",L-6,p3b);
+  [['ce','ceLtp',"#1d9d57"],['pe','peLtp',"#d43a2f"]].forEach(function(cfg){
+    if(!OI_SHOW[cfg[1]])return;
+    c.strokeStyle=cfg[2];c.lineWidth=2;c.beginPath();var st=false;
+    rows.forEach(function(x,i){var o=x[cfg[0]];if(!o||o.ltp==null)return;
+      var py=p3b-(o.ltp/maxLtp)*(p3b-p3t);
+      st?c.lineTo(cx(i),py):c.moveTo(cx(i),py);st=true;});
+    c.stroke();c.lineWidth=1;});
+  spotAtmLines(p3t,p3b);
+  xLabels(p3b+10);
+
+  /* shared hover tooltip */
+  cv.onmousemove=function(ev){
+    var rect=cv.getBoundingClientRect();
+    var mx=ev.clientX-rect.left;
+    var idx=Math.floor((mx-L)/slot);
+    if(idx<0||idx>=rows.length){if(OI_HOVER!==-1){OI_HOVER=-1;drawOIChart();}return;}
+    if(idx!==OI_HOVER){OI_HOVER=idx;drawOIChart();}
+    if(tip&&!tip.hidden){
+      var wrap=cv.parentElement.getBoundingClientRect();
+      var tx=ev.clientX-wrap.left+16,ty=ev.clientY-wrap.top+14;
+      tip.style.left=Math.min(tx,wrap.width-220)+"px";
+      tip.style.top=ty+"px";}
+  };
+  cv.onmouseleave=function(){OI_HOVER=-1;if(tip)tip.hidden=true;drawOIChart();};
+  if(tip){
+    if(OI_HOVER>=0&&rows[OI_HOVER]){
+      var x=rows[OI_HOVER],ce=(x.ce&&x.ce.oi)||0,pe=(x.pe&&x.pe.oi)||0;
+      function sgn(v){return v==null?"—":(v>=0?"+":"−")+fmtOI(Math.abs(v));}
+      tip.innerHTML='<b>Strike '+x.k.toLocaleString("en-IN")+'</b><br>'+
+        '<span style="color:#1d9d57">■</span> Call OI '+fmtOI(ce)+
+        (x.ce&&x.ce.oi_chg!=null?' ('+sgn(x.ce.oi_chg)+')':'')+' · LTP ₹'+((x.ce&&x.ce.ltp)!=null?x.ce.ltp:'—')+'<br>'+
+        '<span style="color:#d43a2f">■</span> Put OI '+fmtOI(pe)+
+        (x.pe&&x.pe.oi_chg!=null?' ('+sgn(x.pe.oi_chg)+')':'')+' · LTP ₹'+((x.pe&&x.pe.ltp)!=null?x.pe.ltp:'—')+'<br>'+
+        'PCR '+(ce?(pe/ce).toFixed(2):'—')+
+        (x.k===mp?' · ◆ Max Pain':'')+(x.k===mmp?' · ◇ Modified MP':'');
+      tip.hidden=false;
+    }else tip.hidden=true;
+  }
 }
 function drawOIBarsOnPayoff(c,X,lo,hi,Tp,ph){
   var tgl=document.getElementById("payoff-oi"); if(tgl&&!tgl.checked)return;
@@ -1101,8 +1356,8 @@ function drawOIBarsOnPayoff(c,X,lo,hi,Tp,ph){
   rows.forEach(function(x){
     var cx=X(x.k);
     var ceH=ph*0.92*((x.ce&&x.ce.oi)||0)/maxOI, peH=ph*0.92*((x.pe&&x.pe.oi)||0)/maxOI;
-    c.fillStyle="rgba(212,58,47,.30)";c.fillRect(cx-bw-0.5,Tp+ph-ceH,bw,ceH);
-    c.fillStyle="rgba(29,157,87,.30)";c.fillRect(cx+0.5,Tp+ph-peH,bw,peH);
+    c.fillStyle="rgba(29,157,87,.30)";c.fillRect(cx-bw-0.5,Tp+ph-ceH,bw,ceH);
+    c.fillStyle="rgba(212,58,47,.30)";c.fillRect(cx+0.5,Tp+ph-peH,bw,peH);
   });
   var mp=maxPain(CHAIN[r.sym].rows);
   if(mp!=null&&mp>=lo&&mp<=hi){c.fillStyle="#b45309";c.font="bold 12px Segoe UI,system-ui";c.textAlign="center";
@@ -1111,7 +1366,7 @@ function drawOIBarsOnPayoff(c,X,lo,hi,Tp,ph){
 function loadChain(cb){
   if(CHAIN){cb&&cb();return;}
   fetch("chain.json?t="+Date.now()).then(function(r){return r.json();})
-    .then(function(j){CHAIN=j.chains||{};renderChain();drawOIChart();if(!document.getElementById('tab-builder').hidden)drawBuilder(false);cb&&cb();})
+    .then(function(j){CHAIN=j.chains||{};CHAIN_PREV=j.prevDate||null;renderChain();drawOIChart();if(!document.getElementById('tab-builder').hidden)drawBuilder(false);cb&&cb();})
     .catch(function(){renderChainFallback();});
 }
 function renderChain(){
@@ -1542,15 +1797,23 @@ function initBuilder(){
     function committed(){return inp.dataset.committed||inp.value;}
     function renderResults(){
       var q=showAll?"":inp.value.trim().toUpperCase();
-      matches=!q?DATA.slice():DATA.filter(function(r){return r.sym.toUpperCase().indexOf(q)>=0;})
+      matches=!q?DATA.filter(function(r){return r.index;})
+          .concat(DATA.filter(function(r){return !r.index;})
+            .sort(function(a,b){return a.sym.localeCompare(b.sym);}))
+        :DATA.filter(function(r){return r.sym.toUpperCase().indexOf(q)>=0;})
         .sort(function(a,b){var as=a.sym.toUpperCase().indexOf(q)===0?0:1,bs=b.sym.toUpperCase().indexOf(q)===0?0:1;
-          return as-bs||a.sym.localeCompare(b.sym);});
+          return as-bs||((a.index?0:1)-(b.index?0:1))||a.sym.localeCompare(b.sym);});
       if(showAll){hi=matches.findIndex(function(r){return r.sym===committed();});if(hi<0)hi=0;}
       else hi=matches.length?0:-1;
       cnt.textContent=matches.length+" of "+DATA.length+" instruments"+(q?" matching \u201c"+q+"\u201d":" — click for list or type to filter");
+      function escS(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
+      function hl(sym){if(!q)return escS(sym);var ix=sym.toUpperCase().indexOf(q);
+        if(ix<0)return escS(sym);
+        return escS(sym.slice(0,ix))+'<mark style="background:#fff0a6;padding:0 1px;border-radius:2px">'+
+          escS(sym.slice(ix,ix+q.length))+'</mark>'+escS(sym.slice(ix+q.length));}
       box.innerHTML=matches.length?matches.map(function(r,i){
-        return '<button type="button" role="option" aria-selected="'+(r.sym===committed())+'" data-sym-pick="'+r.sym+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid #edf1f4;padding:9px 12px;font-weight:700;color:#16324a;background:'+(i===hi?'#e8f4f8':'#fff')+'"><span>'+r.sym+(r.sym===committed()?' ✓':'')+'</span><span style="color:#71808f;font-weight:600">₹'+(+r.spot).toLocaleString("en-IN")+'</span></button>';
-      }).join(""):'<div style="padding:10px 12px;color:#71808f">No stock matches — try fewer letters.</div>';
+        return '<button type="button" role="option" aria-selected="'+(r.sym===committed())+'" data-sym-pick="'+escS(r.sym)+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid #edf1f4;padding:9px 12px;font-weight:700;color:#16324a;background:'+(i===hi?'#e8f4f8':'#fff')+'"><span>'+hl(r.sym)+(r.sym===committed()?' ✓':'')+'</span><span style="color:#71808f;font-weight:600">₹'+(+r.spot).toLocaleString("en-IN")+'</span></button>';
+      }).join(""):'<div style="padding:10px 12px;color:#71808f">No data available</div>';
       box.hidden=false;inp.setAttribute("aria-expanded","true");
       box.querySelectorAll("[data-sym-pick]").forEach(function(b){
         b.addEventListener("mousedown",function(ev){ev.preventDefault();pick(b.getAttribute("data-sym-pick"));});});
@@ -1584,7 +1847,7 @@ function initBuilder(){
     });
     cnt.textContent=DATA.length+" instruments — click for list or type to filter";
   })();
-  sel.addEventListener("change",function(){bLegs=[];bSel=-1;bZoom=null;drawBuilder._cache=null;syncBuilderStock();loadChain();drawOIChart();renderLegs();drawBuilder();}); /* deployed strategies untouched */ /* symbol switch clears legs: old strikes invalid under new underlying */
+  sel.addEventListener("change",function(){OI_HOVER=-1;bLegs=[];bSel=-1;bZoom=null;drawBuilder._cache=null;syncBuilderStock();loadChain();drawOIChart();renderLegs();drawBuilder();}); /* deployed strategies untouched */ /* symbol switch clears legs: old strikes invalid under new underlying */
   document.querySelectorAll("[data-dir]").forEach(function(el){
     el.addEventListener("click",function(){
       bDir=this.getAttribute("data-dir");
@@ -2039,6 +2302,8 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     return {id:d.id||('legacy-'+(d.sym||'')+'-'+legs.map(function(l){return l.strike+l.typ+l.side;}).join('-')),
       name:d.name||d.sym||'Strategy',sym:d.sym||'',lot:d.lot||1,expiry:d.expiry||'',
       deployedAt:d.deployedAt||'earlier (recovered)',status:d.status||'open',
+      portfolio:['Paper','Real','Custom'].indexOf(d.portfolio)>=0?d.portfolio:'Paper',
+      archived:!!d.archived,updatedAt:d.updatedAt||0,
       closedAt:d.closedAt||null,legs:legs};
   }
   function parseStore(raw){
@@ -2058,6 +2323,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     stores.forEach(function(s){if(!s)return;
       s.items.forEach(function(d){if(deleted[d.id])return;
         if(!byId[d.id]){byId[d.id]=d;order.push(d.id);}
+        else if((d.updatedAt||0)>(byId[d.id].updatedAt||0))byId[d.id]=d;
         else if(d.status==='closed'&&byId[d.id].status!=='closed')byId[d.id]=d;});});
     return {items:order.map(function(id){return byId[id];}),
       deleted:Object.keys(deleted),savedAt:savedAt};
@@ -2130,6 +2396,11 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     saveBtn.title='Deploy current Builder legs — saved in this browser until you Delete it';
     saveBtn.addEventListener('click',function(ev){ev.stopImmediatePropagation();ev.preventDefault();deploy();},true);
     if(saveBtn.parentNode)saveBtn.parentNode.insertBefore(badge,saveBtn.nextSibling);
+    var pfSel=document.createElement('select');pfSel.id='dep-portfolio';
+    pfSel.title='Portfolio for the next deployed strategy (Opstra-style)';
+    pfSel.style.cssText='margin-left:8px;padding:9px;border-radius:999px;border:1px solid #b9c6d2;font-weight:700;color:#16324a;background:#fff';
+    pfSel.innerHTML='<option>Paper</option><option>Real</option><option>Custom</option>';
+    if(saveBtn.parentNode)saveBtn.parentNode.insertBefore(pfSel,badge);
   }
   var panel=document.createElement('div');panel.id='deploy-panel';
   panel.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'+
@@ -2139,6 +2410,9 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     '<button type="button" class="reset-btn" id="dep-import-btn">⬆ Import backup</button>'+
     '<input type="file" id="dep-import" accept=".json,application/json" style="display:none">'+
     '<button type="button" class="reset-btn" id="dep-refresh">↻ Refresh P&amp;L</button></span></div>'+
+    '<div id="dep-filters" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+
+    ['All','Paper','Real','Custom','Archived'].map(function(f){
+      return '<button type="button" class="reset-btn" data-dep-filter="'+f+'">'+f+'</button>';}).join('')+'</div>'+
     '<div id="dep-storage" style="margin-top:6px;font-size:13px;color:#41556b"></div>'+
     '<div id="dep-total" style="margin-top:6px;font-weight:700"></div><div id="dep-list"></div>'+
     '<p style="color:#71808f;font-size:12px;margin:10px 0 0">Every deployed strategy is saved in THIS browser '+
@@ -2148,6 +2422,9 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
   var tab=document.getElementById('tab-builder');
   if(tab)tab.appendChild(panel);
   badge.onclick=function(){panel.scrollIntoView({behavior:'smooth'});};
+  var depFilter='All';
+  panel.querySelectorAll('[data-dep-filter]').forEach(function(b){
+    b.onclick=function(){depFilter=b.getAttribute('data-dep-filter');render();};});
 
   function deploy(){
     var active=(typeof bLegs!=='undefined')?bLegs.filter(function(l){return l.on&&!l.closed;}):[];
@@ -2156,13 +2433,15 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     var sym=(typeof bSym==='function')?bSym():document.getElementById('b-sym').value;
     var name=prompt('Name this deployed strategy:',sym+' '+new Date().toLocaleDateString('en-IN'));
     if(name===null)return;
+    var pfEl=document.getElementById('dep-portfolio');
     var item={id:uid(),name:name||sym,sym:sym,lot:r?r.lot:1,expiry:r?r.expiry:'',
+      portfolio:pfEl?pfEl.value:'Paper',archived:false,updatedAt:Date.now(),
       deployedAt:new Date().toLocaleString('en-IN'),status:'open',closedAt:null,
       legs:active.map(function(l){return {side:l.side,typ:l.typ,strike:l.strike,prem:l.prem,lots:l.lots,exitPrem:null};})};
     state.items.push(item);
     var ok=persist(true);
     render(lastChain);
-    toast(ok?('💾 Saved: "'+item.name+'" — '+state.items.length+' deployed strateg'+(state.items.length===1?'y':'ies')+' in this browser')
+    toast(ok?('💾 Saved to '+item.portfolio+': "'+item.name+'" — '+state.items.length+' deployed strateg'+(state.items.length===1?'y':'ies')+' in this browser')
             :('⚠ "'+item.name+'" deployed but storage save FAILED — see alert'));
     panel.scrollIntoView({behavior:'smooth'});
   }
@@ -2198,12 +2477,29 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
       (state.savedAt?' · last saved '+esc(new Date(state.savedAt).toLocaleString('en-IN')):'')+
       (storageOK?'':' · <b style="color:#b91c1c">⚠ browser storage blocked — exports recommended</b>')+
       ' · only your Delete removes them';
+    panel.querySelectorAll('[data-dep-filter]').forEach(function(b){
+      var f=b.getAttribute('data-dep-filter');
+      var n=f==='All'?a.filter(function(d){return !d.archived;}).length
+        :f==='Archived'?a.filter(function(d){return d.archived;}).length
+        :a.filter(function(d){return !d.archived&&d.portfolio===f;}).length;
+      b.textContent=f+' ('+n+')';
+      var on=f===depFilter;
+      b.style.background=on?'#16324a':'#fff';b.style.color=on?'#fff':'#41556b';
+      b.style.borderColor=on?'#16324a':'#b9c6d2';});
+    var shown=a.filter(function(d){
+      return depFilter==='All'?!d.archived
+        :depFilter==='Archived'?d.archived
+        :(!d.archived&&d.portfolio===depFilter);});
     if(!a.length){
-      list.innerHTML='<p style="color:#5b6b7c">No deployed strategies yet. Build legs above and tap 🚀 Deploy Strategy — it will be saved here permanently in this browser.</p>';
+      list.innerHTML='<p style="color:#5b6b7c">No deployed strategies yet. Build legs above, pick Paper/Real/Custom, and tap 🚀 Deploy Strategy — it will be saved here permanently in this browser.</p>';
+      tot.textContent='';return;
+    }
+    if(!shown.length){
+      list.innerHTML='<p style="color:#5b6b7c">Nothing in '+depFilter+' yet — '+a.length+' saved in other portfolios.</p>';
       tot.textContent='';return;
     }
     var grand=0;
-    list.innerHTML=a.map(function(d,i){
+    list.innerHTML=shown.map(function(d,i){
       var pnl=0,known=true;
       var legsHtml=d.legs.map(function(l){
         var cur=curPrem(d,l);
@@ -2222,32 +2518,51 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
         return '<div class="dep-leg">'+esc(l.side)+' '+l.lots+'x '+l.strike+esc(l.typ)+' @ ₹'+l.prem+
           ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b>'+note+'</div>';
       }).join('');
-      if(d.status==='open')grand+=pnl;
+      if(d.status==='open'&&!d.archived)grand+=pnl;
       var expired=d.expiry&&new Date(d.expiry)<new Date(new Date().toDateString());
       return '<div class="dep-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'+
-        '<b>'+esc(d.name)+'</b><span class="dep-pnl '+(pnl>=0?'dep-pos':'dep-neg')+'">'+fmt(pnl)+
+        '<b>'+esc(d.name)+' <span style="background:#e8f4f8;color:#16324a;border-radius:999px;padding:1px 9px;font-size:11.5px">'+esc(d.portfolio)+'</span>'+
+        (d.archived?' <span style="background:#eef1f4;color:#5b6b7c;border-radius:999px;padding:1px 9px;font-size:11.5px">Archived</span>':'')+
+        '</b><span class="dep-pnl '+(pnl>=0?'dep-pos':'dep-neg')+'">'+fmt(pnl)+
         (d.status==='closed'?' (closed)':(expired?' (expired — still saved)':''))+'</span></div>'+
         '<div class="dep-leg">'+esc(d.sym)+' · Deployed '+esc(d.deployedAt)+' · expiry '+esc(d.expiry||'—')+' · lot '+d.lot+
         (d.closedAt?' · closed '+esc(d.closedAt):'')+(known?'':' · some legs at entry (no live quote)')+'</div>'+
         legsHtml+
-        '<div style="margin-top:8px;display:flex;gap:8px">'+
-        (d.status==='open'?'<button type="button" class="reset-btn" data-dep-close="'+i+'">Close / Exit</button>':'')+
-        '<button type="button" class="reset-btn" data-dep-del="'+i+'" style="color:#b91c1c">Delete</button></div></div>';
+        '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
+        (d.status==='open'?'<button type="button" class="reset-btn" data-dep-close="'+d.id+'">Close / Exit</button>':'')+
+        '<button type="button" class="reset-btn" data-dep-archive="'+d.id+'">'+(d.archived?'Unarchive':'Archive')+'</button>'+
+        '<label style="font-size:12.5px;color:#41556b;font-weight:700">Move to <select data-dep-move="'+d.id+'" style="padding:5px;border-radius:7px;border:1px solid #b9c6d2;font-weight:700">'+
+        ['Paper','Real','Custom'].map(function(f){return '<option'+(f===d.portfolio?' selected':'')+'>'+f+'</option>';}).join('')+
+        '</select></label>'+
+        '<button type="button" class="reset-btn" data-dep-del="'+d.id+'" style="color:#b91c1c">Delete</button></div></div>';
     }).join('');
-    tot.innerHTML='Total open P&amp;L: <span class="'+(grand>=0?'dep-pos':'dep-neg')+'">'+fmt(grand)+'</span>';
+    tot.innerHTML='Total open P&amp;L ('+depFilter+'): <span class="'+(grand>=0?'dep-pos':'dep-neg')+'">'+fmt(grand)+'</span>';
+    function byId(id){return state.items.find(function(x){return x.id===id;});}
     list.querySelectorAll('[data-dep-del]').forEach(function(b){b.onclick=function(){
-      var d=state.items[+b.getAttribute('data-dep-del')];
+      var d=byId(b.getAttribute('data-dep-del'));
       if(!d)return;
       if(!confirm('Delete "'+d.name+'" permanently from this browser? Only you can do this — it cannot be undone (export a backup first if unsure).'))return;
       state.deleted.push(d.id);
       state.items=state.items.filter(function(x){return x.id!==d.id;});
       persist(true);render();toast('Deleted "'+d.name+'" — '+state.items.length+' remaining');};});
     list.querySelectorAll('[data-dep-close]').forEach(function(b){b.onclick=function(){
-      var d=state.items[+b.getAttribute('data-dep-close')];
+      var d=byId(b.getAttribute('data-dep-close'));
       if(!d)return;
+      if(!confirm('Close / Exit "'+d.name+'" at current premiums? P&L freezes; it stays saved in '+d.portfolio+' until you Delete it.'))return;
       d.legs.forEach(function(l){var cur=curPrem(d,l);l.exitPrem=(cur===null?l.prem:cur);});
-      d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');
+      d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');d.updatedAt=Date.now();
       persist(true);render();toast('Closed "'+d.name+'" — P&L frozen, still saved until you Delete');};});
+    list.querySelectorAll('[data-dep-archive]').forEach(function(b){b.onclick=function(){
+      var d=byId(b.getAttribute('data-dep-archive'));
+      if(!d)return;
+      d.archived=!d.archived;d.updatedAt=Date.now();
+      persist(true);render();
+      toast((d.archived?'Archived "':'Unarchived "')+d.name+'" — still saved, only Delete removes it');};});
+    list.querySelectorAll('[data-dep-move]').forEach(function(sel2){sel2.onchange=function(){
+      var d=byId(sel2.getAttribute('data-dep-move'));
+      if(!d)return;
+      d.portfolio=sel2.value;d.updatedAt=Date.now();
+      persist(true);render();toast('Moved "'+d.name+'" to '+d.portfolio);};});
   }
   function refresh(){
     fetch('chain.json?t='+Date.now()).then(function(r){return r.json();})
