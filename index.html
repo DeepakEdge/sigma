@@ -372,7 +372,11 @@
 
 <div class="op-card">
   <div class="op-row">
-    <div><label>Select Index / Stock</label><select id="b-sym" style="min-width:190px"></select></div>
+    <div><label>Select Index / Stock</label><select id="b-sym" style="min-width:170px"></select></div>
+    <div style="position:relative"><label>🔍 Type to find stock</label>
+      <input id="b-sym-search" type="text" placeholder="Type e.g. ADANI, RELIANCE, NIFTY…" autocomplete="off" style="min-width:230px">
+      <div id="b-sym-results" hidden style="position:absolute;z-index:60;top:100%;left:0;right:0;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 12px 30px rgba(15,23,42,.18);max-height:300px;overflow-y:auto"></div>
+      <div id="b-sym-count" style="font-size:11.5px;color:#71808f;margin-top:3px"></div></div>
     <div style="margin-left:auto;text-align:right"><label>Pay-off date</label><div id="b-payoff-date" style="font-weight:800;color:#16324a;font-size:15px">—</div></div>
   </div>
   <div class="chips" id="b-chips"></div>
@@ -1503,6 +1507,46 @@ function initBuilder(){
   var sel=document.getElementById("b-sym");
   sel.innerHTML=DATA.map(function(r){return '<option value="'+r.sym+'">'+r.sym+"</option>";}).join("");
   sel.value="NIFTY";
+  /* type-to-search stock finder (24 Dec): filters all instruments as you type */
+  (function(){
+    var inp=document.getElementById("b-sym-search"),box=document.getElementById("b-sym-results"),
+        cnt=document.getElementById("b-sym-count"),hi=-1,matches=[];
+    function renderResults(){
+      var q=inp.value.trim().toUpperCase();
+      matches=!q?DATA.slice():DATA.filter(function(r){return r.sym.toUpperCase().indexOf(q)>=0;})
+        .sort(function(a,b){var as=a.sym.toUpperCase().indexOf(q)===0?0:1,bs=b.sym.toUpperCase().indexOf(q)===0?0:1;
+          return as-bs||a.sym.localeCompare(b.sym);});
+      hi=matches.length?0:-1;
+      cnt.textContent=matches.length+" of "+DATA.length+" instruments"+(q?" matching \u201c"+q+"\u201d":"");
+      if(!q){box.hidden=true;return;}
+      box.innerHTML=matches.length?matches.slice(0,30).map(function(r,i){
+        return '<button type="button" data-sym-pick="'+r.sym+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid #edf1f4;padding:9px 12px;font-weight:700;color:#16324a;background:'+(i===hi?'#e8f4f8':'#fff')+'"><span>'+r.sym+'</span><span style="color:#71808f;font-weight:600">₹'+(+r.spot).toLocaleString("en-IN")+'</span></button>';
+      }).join(""):'<div style="padding:10px 12px;color:#71808f">No stock matches — try fewer letters.</div>';
+      box.hidden=false;
+      box.querySelectorAll("[data-sym-pick]").forEach(function(b){
+        b.addEventListener("mousedown",function(ev){ev.preventDefault();pick(b.getAttribute("data-sym-pick"));});});
+    }
+    function pick(sym){
+      if(!DATA.some(function(r){return r.sym===sym;}))return;
+      sel.value=sym;inp.value=sym;box.hidden=true;
+      sel.dispatchEvent(new Event("change")); /* existing switch: clears Builder legs only, deployed strategies untouched */
+      cnt.textContent="Selected "+sym+" · "+DATA.length+" instruments searchable";
+    }
+    inp.addEventListener("input",renderResults);
+    inp.addEventListener("focus",function(){if(inp.value.trim())renderResults();});
+    inp.addEventListener("blur",function(){setTimeout(function(){box.hidden=true;},150);});
+    inp.addEventListener("keydown",function(ev){
+      if(box.hidden&&ev.key!=="ArrowDown")return;
+      if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){ev.preventDefault();
+        hi=Math.max(0,Math.min(Math.min(matches.length,30)-1,hi+(ev.key==="ArrowDown"?1:-1)));
+        box.querySelectorAll("[data-sym-pick]").forEach(function(b,i){b.style.background=i===hi?'#e8f4f8':'#fff';});
+        var el=box.querySelectorAll("[data-sym-pick]")[hi];if(el)el.scrollIntoView({block:"nearest"});}
+      else if(ev.key==="Enter"){ev.preventDefault();if(matches[hi])pick(matches[hi].sym);}
+      else if(ev.key==="Escape"){box.hidden=true;}
+    });
+    sel.addEventListener("change",function(){inp.value=sel.value;});
+    cnt.textContent=DATA.length+" instruments searchable";
+  })();
   sel.addEventListener("change",function(){bLegs=[];bSel=-1;bZoom=null;drawBuilder._cache=null;syncBuilderStock();loadChain();drawOIChart();renderLegs();drawBuilder();}); /* deployed strategies untouched */ /* symbol switch clears legs: old strikes invalid under new underlying */
   document.querySelectorAll("[data-dir]").forEach(function(el){
     el.addEventListener("click",function(){
