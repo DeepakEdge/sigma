@@ -372,10 +372,12 @@
 
 <div class="op-card">
   <div class="op-row">
-    <div><label>Select Index / Stock</label><select id="b-sym" style="min-width:170px"></select></div>
-    <div style="position:relative"><label>🔍 Type to find stock</label>
-      <input id="b-sym-search" type="text" placeholder="Type e.g. ADANI, RELIANCE, NIFTY…" autocomplete="off" style="min-width:230px">
-      <div id="b-sym-results" hidden style="position:absolute;z-index:60;top:100%;left:0;right:0;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 12px 30px rgba(15,23,42,.18);max-height:300px;overflow-y:auto"></div>
+    <div style="position:relative"><label for="b-sym">Select Index / Stock</label>
+      <span style="position:relative;display:inline-block">
+        <input id="b-sym" type="text" role="combobox" aria-expanded="false" aria-controls="b-sym-results" aria-autocomplete="list" placeholder="Click or type to find…" autocomplete="off" spellcheck="false" style="min-width:230px;padding-right:36px">
+        <button type="button" id="b-sym-toggle" aria-label="Show instrument list" title="Show list" style="position:absolute;right:2px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:#41556b;font-size:15px;font-weight:800;cursor:pointer;padding:6px 9px">▾</button>
+      </span>
+      <div id="b-sym-results" role="listbox" hidden style="position:absolute;z-index:60;top:calc(100% - 18px);left:0;min-width:280px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 12px 30px rgba(15,23,42,.18);max-height:320px;overflow-y:auto"></div>
       <div id="b-sym-count" style="font-size:11.5px;color:#71808f;margin-top:3px"></div></div>
     <div style="margin-left:auto;text-align:right"><label>Pay-off date</label><div id="b-payoff-date" style="font-weight:800;color:#16324a;font-size:15px">—</div></div>
   </div>
@@ -865,7 +867,8 @@ function greeksB(S,K,T,sig,typ){var r=0.065;
   var delta=typ==="CE"?ncdfB(d1):ncdfB(d1)-1;
   var theta=(-(S*pdf*sig)/(2*Math.sqrt(T))-(typ==="CE"?1:-1)*r*K*Math.exp(-r*T)*ncdfB((typ==="CE"?1:-1)*d2))/365;
   return {delta:delta,theta:theta,gamma:pdf/(S*sig*Math.sqrt(T)),vega:S*pdf*Math.sqrt(T)/100};}
-function bRow(){return DATA.filter(function(r){return r.sym===document.getElementById("b-sym").value;})[0];}
+function bSym(){var e=document.getElementById("b-sym");return e?(e.dataset.committed||e.value):"";}
+function bRow(){return DATA.filter(function(r){return r.sym===bSym();})[0];}
 function bSpot(){var r=bRow();return r?r.spot:0;}
 function scenSpot(){return bSpot()*(1+(+document.getElementById("s-spot").value||0)/100);}
 function scenIV(){var r=bRow();var iv=r?r.atm_iv:15;return iv*(1+(+document.getElementById("s-iv").value||0)/100)/100;}
@@ -1505,47 +1508,56 @@ function ceToggle(){
 function initBuilder(){
   if(bInit||!DATA.length)return;bInit=true;
   var sel=document.getElementById("b-sym");
-  sel.innerHTML=DATA.map(function(r){return '<option value="'+r.sym+'">'+r.sym+"</option>";}).join("");
-  sel.value="NIFTY";
-  /* type-to-search stock finder (24 Dec): filters all instruments as you type */
+  sel.value="NIFTY";sel.dataset.committed="NIFTY";
+  /* Select Index/Stock combobox (24 Dec): click opens full list, typing in the same field filters it */
   (function(){
-    var inp=document.getElementById("b-sym-search"),box=document.getElementById("b-sym-results"),
-        cnt=document.getElementById("b-sym-count"),hi=-1,matches=[];
+    var inp=sel,box=document.getElementById("b-sym-results"),
+        cnt=document.getElementById("b-sym-count"),tog=document.getElementById("b-sym-toggle"),
+        hi=-1,matches=[],showAll=false;
+    function committed(){return inp.dataset.committed||inp.value;}
     function renderResults(){
-      var q=inp.value.trim().toUpperCase();
+      var q=showAll?"":inp.value.trim().toUpperCase();
       matches=!q?DATA.slice():DATA.filter(function(r){return r.sym.toUpperCase().indexOf(q)>=0;})
         .sort(function(a,b){var as=a.sym.toUpperCase().indexOf(q)===0?0:1,bs=b.sym.toUpperCase().indexOf(q)===0?0:1;
           return as-bs||a.sym.localeCompare(b.sym);});
-      hi=matches.length?0:-1;
-      cnt.textContent=matches.length+" of "+DATA.length+" instruments"+(q?" matching \u201c"+q+"\u201d":"");
-      if(!q){box.hidden=true;return;}
-      box.innerHTML=matches.length?matches.slice(0,30).map(function(r,i){
-        return '<button type="button" data-sym-pick="'+r.sym+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid #edf1f4;padding:9px 12px;font-weight:700;color:#16324a;background:'+(i===hi?'#e8f4f8':'#fff')+'"><span>'+r.sym+'</span><span style="color:#71808f;font-weight:600">₹'+(+r.spot).toLocaleString("en-IN")+'</span></button>';
+      if(showAll){hi=matches.findIndex(function(r){return r.sym===committed();});if(hi<0)hi=0;}
+      else hi=matches.length?0:-1;
+      cnt.textContent=matches.length+" of "+DATA.length+" instruments"+(q?" matching \u201c"+q+"\u201d":" — click for list or type to filter");
+      box.innerHTML=matches.length?matches.map(function(r,i){
+        return '<button type="button" role="option" aria-selected="'+(r.sym===committed())+'" data-sym-pick="'+r.sym+'" style="display:flex;justify-content:space-between;width:100%;text-align:left;border:0;border-bottom:1px solid #edf1f4;padding:9px 12px;font-weight:700;color:#16324a;background:'+(i===hi?'#e8f4f8':'#fff')+'"><span>'+r.sym+(r.sym===committed()?' ✓':'')+'</span><span style="color:#71808f;font-weight:600">₹'+(+r.spot).toLocaleString("en-IN")+'</span></button>';
       }).join(""):'<div style="padding:10px 12px;color:#71808f">No stock matches — try fewer letters.</div>';
-      box.hidden=false;
+      box.hidden=false;inp.setAttribute("aria-expanded","true");
       box.querySelectorAll("[data-sym-pick]").forEach(function(b){
         b.addEventListener("mousedown",function(ev){ev.preventDefault();pick(b.getAttribute("data-sym-pick"));});});
+      var el=box.querySelectorAll("[data-sym-pick]")[hi];
+      if(el&&showAll)el.scrollIntoView({block:"center"});
     }
+    function hide(){box.hidden=true;inp.setAttribute("aria-expanded","false");}
+    function restore(){inp.value=committed();hide();
+      cnt.textContent=DATA.length+" instruments — click for list or type to filter";}
     function pick(sym){
       if(!DATA.some(function(r){return r.sym===sym;}))return;
-      sel.value=sym;inp.value=sym;box.hidden=true;
-      sel.dispatchEvent(new Event("change")); /* existing switch: clears Builder legs only, deployed strategies untouched */
-      cnt.textContent="Selected "+sym+" · "+DATA.length+" instruments searchable";
+      var changed=sym!==committed();
+      inp.dataset.committed=sym;inp.value=sym;hide();
+      cnt.textContent="Selected "+sym+" · "+DATA.length+" instruments — click or type to change";
+      if(changed)inp.dispatchEvent(new Event("change")); /* existing switch: clears Builder legs only, deployed strategies untouched */
     }
-    inp.addEventListener("input",renderResults);
-    inp.addEventListener("focus",function(){if(inp.value.trim())renderResults();});
-    inp.addEventListener("blur",function(){setTimeout(function(){box.hidden=true;},150);});
+    inp.addEventListener("focus",function(){showAll=true;renderResults();inp.select();});
+    inp.addEventListener("click",function(){if(box.hidden){showAll=true;renderResults();inp.select();}});
+    inp.addEventListener("input",function(){showAll=false;renderResults();});
+    inp.addEventListener("blur",function(){setTimeout(restore,150);});
+    tog.addEventListener("mousedown",function(ev){ev.preventDefault();
+      if(box.hidden){inp.focus();}else{restore();inp.blur();}});
     inp.addEventListener("keydown",function(ev){
-      if(box.hidden&&ev.key!=="ArrowDown")return;
       if(ev.key==="ArrowDown"||ev.key==="ArrowUp"){ev.preventDefault();
-        hi=Math.max(0,Math.min(Math.min(matches.length,30)-1,hi+(ev.key==="ArrowDown"?1:-1)));
+        if(box.hidden){showAll=true;renderResults();return;}
+        hi=Math.max(0,Math.min(matches.length-1,hi+(ev.key==="ArrowDown"?1:-1)));
         box.querySelectorAll("[data-sym-pick]").forEach(function(b,i){b.style.background=i===hi?'#e8f4f8':'#fff';});
         var el=box.querySelectorAll("[data-sym-pick]")[hi];if(el)el.scrollIntoView({block:"nearest"});}
-      else if(ev.key==="Enter"){ev.preventDefault();if(matches[hi])pick(matches[hi].sym);}
-      else if(ev.key==="Escape"){box.hidden=true;}
+      else if(ev.key==="Enter"){ev.preventDefault();if(!box.hidden&&matches[hi])pick(matches[hi].sym);}
+      else if(ev.key==="Escape"){ev.preventDefault();restore();inp.blur();}
     });
-    sel.addEventListener("change",function(){inp.value=sel.value;});
-    cnt.textContent=DATA.length+" instruments searchable";
+    cnt.textContent=DATA.length+" instruments — click for list or type to filter";
   })();
   sel.addEventListener("change",function(){bLegs=[];bSel=-1;bZoom=null;drawBuilder._cache=null;syncBuilderStock();loadChain();drawOIChart();renderLegs();drawBuilder();}); /* deployed strategies untouched */ /* symbol switch clears legs: old strikes invalid under new underlying */
   document.querySelectorAll("[data-dir]").forEach(function(el){
@@ -1651,7 +1663,7 @@ function initBuilder(){
     var name=document.getElementById("save-name").value.trim()||"Strategy";
     var all=[];try{all=JSON.parse(localStorage.getItem("sigma-builder-saved")||"[]");}catch(e){}
     all.push({name:name,to:document.getElementById("save-to").value,
-      sym:document.getElementById("b-sym").value,legs:bLegs});
+      sym:bSym(),legs:bLegs});
     localStorage.setItem("sigma-builder-saved",JSON.stringify(all));
     document.getElementById("save-modal").classList.remove("show");renderSaved();});
   function renderSaved(){
@@ -1666,7 +1678,7 @@ function initBuilder(){
     document.querySelectorAll("[data-saved]").forEach(function(el){
       el.addEventListener("click",function(){
         var x=all[+this.getAttribute("data-saved")];
-        document.getElementById("b-sym").value=x.sym;syncBuilderStock();
+        var _bs=document.getElementById("b-sym");_bs.value=x.sym;_bs.dataset.committed=x.sym;syncBuilderStock();
         bLegs=JSON.parse(JSON.stringify(x.legs));bSel=bLegs.length-1;renderLegs();drawBuilder();});});
   }
   renderSaved();
@@ -2012,7 +2024,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     var active=(typeof bLegs!=='undefined')?bLegs.filter(function(l){return l.on&&!l.closed;}):[];
     if(!active.length){alert('Add at least one active leg first, then deploy.');return;}
     var r=(typeof bRow==='function')?bRow():null;
-    var sym=document.getElementById('b-sym').value;
+    var sym=(typeof bSym==='function')?bSym():document.getElementById('b-sym').value;
     var name=prompt('Name this deployed strategy:',sym+' '+new Date().toLocaleDateString('en-IN'));
     if(name===null)return;
     var a=load();
