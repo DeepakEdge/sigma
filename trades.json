@@ -2,8 +2,8 @@
  "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Continuous screening (user-approved 17 Dec): 1 open position(s); ICICIGI exited 22 Dec on 50% profit target; MAZDOCK marked 23 Dec close, no exit trigger.",
- "updated": "2026-12-23 15:51 IST",
+ "cycleStatus": "Continuous screening (user-approved 17 Dec): 0 open position(s); ICICIGI exited 22 Dec and MAZDOCK exited 24 Dec, both on 50% profit target; Cycle 1 runs to 29 Dec expiry.",
+ "updated": "2026-12-24 15:50 IST",
  "positions": [
   {
    "sym": "ICICIGI",
@@ -38,11 +38,11 @@
   {
    "sym": "MAZDOCK",
    "cycle": 1,
-   "status": "open",
+   "status": "closed",
    "entryDate": "2026-12-22",
    "entryTime": "11:54 IST",
    "expiry": "2026-12-29",
-   "spot": 1896.1,
+   "spot": 1873.3,
    "entrySpot": 1882.7,
    "lot": 225,
    "lots": 1,
@@ -50,15 +50,20 @@
    "peStrike": 1720.0,
    "cePrem": 3.0,
    "pePrem": 1.35,
-   "curCEPrem": 2.2,
-   "curPEPrem": 0.55,
+   "curCEPrem": 0.7,
+   "curPEPrem": 0.35,
    "entryPrem": 4.35,
    "margin": 83241,
    "roc": 1.18,
    "atm_iv": 30.3,
    "iv_rv": 1.21,
    "score": 74,
-   "stressPerLot": 17021
+   "stressPerLot": 17021,
+   "exitDate": "2026-12-24",
+   "exitTime": "15:50 IST",
+   "exitPrem": 1.05,
+   "pnl": 742.5,
+   "exitReason": "50% profit target (75.9% decay)"
   }
  ],
  "benchmarks": [
