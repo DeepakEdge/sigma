@@ -1,10 +1,1 @@
-{
- "strategy": "Premium Harvest (2σ), rules v2",
- "capital": 1000000,
- "cycle": 2,
- "cycleStatus": "Cycle 2: restarted under rules v2. Entries at bid, exits at ask, after charges. Cycle 1 is archived.",
- "updated": "2026-12-27 (restart)",
- "positions": [],
- "benchmarks": [],
- "book": "Sigma Book"
-}
+{"sigmaEnc": 1, "it": 600000, "salt": "aJV4a5yhESBHbuuwgaYwlw==", "iv": "KyKVrVrsf1U49r5z", "ct": "IZvulc+pkPncs/JKuxecz0enpVCbCnnrSBOhuDdAlPquKZBApINvqWO+ecjMmO/VadO/vva3eVIeF4YHzvbwtWvYYSYUGJyBlaXllGnQkP7H6tQSGjw4eb6zIhfudXelDw/u9TfcS7s41BP/xvs3m4/31TOcUxK4sn9SNORnQ0QdcBYft2nogj3y5HU1QWIOJW/8UQdZ6De836eVIa1quwmaO512TPSJsX4Efpncaujzf/Cz1V9pu4mZ277H57HsSj0BYQXmBX2X0LUjAhGFyGwIoQukGnQmwYkRWlrioIYLfB7w8EQxcPSQqXEYIYRLaj+5Cw=="}
