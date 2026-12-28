@@ -199,10 +199,12 @@
 <div id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-title">
   <form class="gate-card" id="gate-form" autocomplete="off">
     <h1 id="gate-title">Sigma</h1>
-    <p>Sigma — option selling P&amp;L calculator &amp; dummy book. Enter the password to continue.</p>
-    <label for="gate-pw">Password</label>
+    <p>Sigma — option selling P&amp;L calculator &amp; dummy book. Log in to continue.</p>
+    <label for="gate-user">Username</label>
+    <input id="gate-user" type="text" autocomplete="username" required>
+    <label for="gate-pw" style="margin-top:12px">Password</label>
     <input id="gate-pw" type="password" autocomplete="current-password" required>
-    <button type="submit" id="gate-btn">Unlock</button>
+    <button type="submit" id="gate-btn">Log in</button>
     <div class="gate-err" id="gate-err" role="alert"></div>
   </form>
 </div>
@@ -2137,10 +2139,11 @@ loadData(); loadTrades();
 </script>
 <script>
 (function(){
-  var HASH = "0edb2c679d14372f7e17ca45b3950068ef4bee21c8cf4e9d7b6fb8127f170737";
+  var HASH = "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b";
   var KEY = "osc-unlocked";
   var form = document.getElementById("gate-form");
   var pw = document.getElementById("gate-pw");
+  var user = document.getElementById("gate-user");
   var btn = document.getElementById("gate-btn");
   var err = document.getElementById("gate-err");
 
@@ -2148,7 +2151,7 @@ loadData(); loadTrades();
     document.body.classList.remove("locked");
     try { sessionStorage.setItem(KEY, "1"); } catch(e){}
   }
-  window.sigmaLock = function(){ if(!document.body.classList.contains("locked")){document.body.classList.add("locked"); pw.value=""; pw.focus();} };
+  window.sigmaLock = function(){ if(!document.body.classList.contains("locked")){document.body.classList.add("locked"); pw.value=""; user.focus();} };
   function fail(msg){
     err.textContent = msg;
     err.classList.add("show");
@@ -2163,7 +2166,7 @@ loadData(); loadTrades();
     if (window.sessionStorage && sessionStorage.getItem(KEY) === "1") unlock(); /* encrypted data re-locks the page if the key is missing */
   } catch(e){ /* storage unavailable: ask every time */ }
 
-  if (document.body.classList.contains("locked")) pw.focus();
+  if (document.body.classList.contains("locked")) user.focus();
   form.addEventListener("submit", function(ev){
     ev.preventDefault();
     err.classList.remove("show");
@@ -2173,8 +2176,8 @@ loadData(); loadTrades();
     }
     btn.disabled = true;
     btn.textContent = "Checking…";
-    var typed = pw.value;
-    function done(){ btn.disabled = false; btn.textContent = "Unlock"; }
+    var typed = user.value.trim() + "\n" + pw.value;
+    function done(){ btn.disabled = false; btn.textContent = "Log in"; }
     rawJSON("data.json").then(function(j){
       if (j.sigmaEnc) /* encrypted: the password is right only if it opens the data */
         return deriveBits(typed, j).then(function(bits){
@@ -2185,7 +2188,7 @@ loadData(); loadTrades();
         return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0" + b.toString(16)).slice(-2); }).join("") === HASH; });
     }).then(function(good){
       done();
-      if (!good){ fail("Incorrect password. Try again."); return; }
+      if (!good){ fail("Incorrect username or password. Try again."); return; }
       unlock(); loadData(); loadTrades(); if (window.sigmaDeployRefresh) sigmaDeployRefresh();
     }, function(){ done(); fail("Couldn't reach the data to check the password. Try again."); });
   });
