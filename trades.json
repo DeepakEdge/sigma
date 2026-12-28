@@ -2,8 +2,8 @@
  "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Continuous screening (user-approved 17 Dec): 3 open position(s); last entry OFSS 28 Dec 10:04 IST.",
- "updated": "2026-12-28 10:04 IST",
+ "cycleStatus": "Continuous screening (user-approved 17 Dec): 4 open position(s); last entry M&M 28 Dec 10:14 IST.",
+ "updated": "2026-12-28 10:14 IST",
  "positions": [
   {
    "sym": "ICICIGI",
@@ -139,6 +139,31 @@
    "iv_rv": 1.64,
    "score": 93,
    "stressPerLot": 11692
+  },
+  {
+   "sym": "M&M",
+   "cycle": 1,
+   "status": "open",
+   "entryDate": "2026-12-28",
+   "entryTime": "10:14 IST",
+   "expiry": "2026-12-29",
+   "spot": 3446.6,
+   "entrySpot": 3446.6,
+   "lot": 200,
+   "lots": 1,
+   "ceStrike": 3550.0,
+   "peStrike": 3350.0,
+   "cePrem": 1.35,
+   "pePrem": 2.4,
+   "curCEPrem": 1.35,
+   "curPEPrem": 2.4,
+   "entryPrem": 3.75,
+   "margin": 131054,
+   "roc": 0.57,
+   "atm_iv": 22.4,
+   "iv_rv": 1.25,
+   "score": 74,
+   "stressPerLot": 9250
   }
  ],
  "benchmarks": [
