@@ -1,9 +1,9 @@
 {
- "strategy": "Premium Harvest (Cycle 1: 2σ)",
+ "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Continuous screening (user-approved 17 Dec): 0 open position(s); ICICIGI exited 22 Dec and MAZDOCK exited 24 Dec, both on 50% profit target; Cycle 1 runs to 29 Dec expiry.",
- "updated": "2026-12-26 03:20 IST (exit-time correction)",
+ "cycleStatus": "Continuous screening (user-approved 17 Dec): 1 open position(s); last entry CUMMINSIND 28 Dec 09:34 IST.",
+ "updated": "2026-12-28 09:34 IST",
  "positions": [
   {
    "sym": "ICICIGI",
@@ -64,6 +64,31 @@
    "exitPrem": 1.05,
    "pnl": 742.5,
    "exitReason": "50% profit target (75.9% decay); close-price exit, decision recorded 15:50 (corrected 26 Dec)"
+  },
+  {
+   "sym": "CUMMINSIND",
+   "cycle": 1,
+   "status": "open",
+   "entryDate": "2026-12-28",
+   "entryTime": "09:34 IST",
+   "expiry": "2026-12-29",
+   "spot": 4226.7,
+   "entrySpot": 4226.7,
+   "lot": 100,
+   "lots": 1,
+   "ceStrike": 4400.0,
+   "peStrike": 4050.0,
+   "cePrem": 2.3,
+   "pePrem": 3.6,
+   "curCEPrem": 2.3,
+   "curPEPrem": 3.6,
+   "entryPrem": 5.9,
+   "margin": 86026,
+   "roc": 0.69,
+   "atm_iv": 33.7,
+   "iv_rv": 1.89,
+   "score": 73,
+   "stressPerLot": 9410
   }
  ],
  "benchmarks": [
