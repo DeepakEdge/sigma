@@ -69,7 +69,7 @@
   .seg button.on{background:var(--navy);color:#fff}
   .legend{font-size:12.5px;color:var(--muted);padding-bottom:9px}
   .legend .dot{font-size:14px}
-  .count{font-size:13px;color:var(--muted);padding-bottom:10px;margin-left:auto;white-space:nowrap}
+  .count{font-size:13px;color:var(--muted);padding-bottom:10px;margin-left:auto;max-width:620px;text-align:right}
   .count b{color:var(--ink)}
 
   /* Table */
@@ -88,7 +88,7 @@
   td.stock,th.stock{text-align:left;position:sticky;left:0;z-index:3;background:#fff;
     box-shadow:1px 0 0 var(--line)}
   thead th.stock{z-index:5;background:#f8fafc}
-  td.stock{font-weight:800;font-size:13.5px}
+  td.stock{font-weight:800;font-size:13.5px;white-space:normal;min-width:128px;max-width:172px}
   tbody tr:hover td{filter:brightness(.985)}
   small{color:var(--muted);font-weight:400;font-size:11.5px}
   .strike{font-weight:700;font-size:13.5px}
@@ -161,6 +161,8 @@
   .foot b{color:#3d5066}
 
   @media (max-width:760px){
+    .tabs{flex-wrap:wrap;padding:8px 12px 6px}.tabs button{padding:9px 12px;font-size:14px;border-radius:10px;white-space:nowrap}.tabs .ux-kbd{display:none}
+    #expseg{margin:0!important;width:100%}#expseg button{flex:1;border-radius:0}
     .banner{padding:15px 16px 13px}
     .banner .asof{font-size:18px}
     .refresh-box{width:100%;align-items:stretch;text-align:left}
@@ -208,7 +210,7 @@
 <div class="banner">
   <div class="banner-main">
     <div style="font-size:26px;font-weight:800;letter-spacing:.02em;margin-bottom:4px"><svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true" style="vertical-align:-8px;margin-right:10px"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="11" fill="url(#sg)"/><path d="M34 13H17l9 11-9 11h17" fill="none" stroke="#0e2233" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Sigma</div>
-    <div class="asof" id="asof">Loading latest data…<span class="tag" style="background:#22c55e;color:#052e12">Live</span></div>
+    <div class="asof" id="asof">Loading latest data…</div>
   </div>
   <div class="refresh-box">
     <div class="last-updated">Last updated: <b id="lastupd">—</b></div>
@@ -224,6 +226,7 @@
   <button type="button" id="tabbtn-calc" class="on">Calculator</button>
   <button type="button" id="tabbtn-dummy">Sigma Book</button>
   <button type="button" id="tabbtn-builder">Builder</button>
+  <span class="seg" id="expseg" style="margin:0 12px 0 auto;align-self:center"><button type="button" data-exp="" class="on">Current expiry</button><button type="button" data-exp="_next">Next expiry</button><button type="button" data-exp="_e3">3rd expiry</button><button type="button" data-exp="_e4">4th expiry</button></span>
 </div>
 <div id="tab-calc">
 <div class="bar">
@@ -243,6 +246,10 @@
     </span>
   </div>
   <div class="ctl">
+    <label for="buf">Use up to</label>
+    <select id="buf" title="Keep the rest free for margin increases"><option value="60">60% of capital</option><option value="80">80%</option><option value="100">100%</option></select>
+  </div>
+  <div class="ctl">
     <label>Sigma view</label>
     <span class="seg" id="seg">
       <button type="button" data-view="all">All</button>
@@ -258,6 +265,7 @@
       <option value="1">1σ total % (1-lot)</option>
       <option value="2">2σ total % (1-lot)</option>
       <option value="3">3σ total % (1-lot)</option>
+      <option value="day">2σ % per day, after charges</option>
       <option value="score">Sigma Score (2σ)</option>
     </select>
   </div>
@@ -279,24 +287,23 @@
 <p class="foot">
   <b>How to read:</b> each sigma block is a short strangle — sell the CE strike above spot and the PE strike below it.
   Per-leg Est. P&amp;L is for <b>1 lot</b> (lot size × premium; vol-0 or spread>25% legs priced at bid, so P&L may be below premium × lot), with the % of that leg's own margin in brackets.
-  The Total column sizes lots so the combined CE+PE margin fits your capital
-  (lots = capital ÷ combined margin, rounded down) and shows total premium collected and its % return on capital,
-  assuming both legs expire worthless — before brokerage, taxes and slippage.
-  Where only one leg has a listed strike, the total is that single leg.
-  Selling options carries theoretically unlimited risk on the CE leg; far-OTM premiums can vanish on a gap move.
+  The Total column sizes lots so the combined CE+PE margin fits the share of capital you allow, and shows what is left
+  after brokerage, STT, exchange charges and GST if both legs expire worthless. The σ beside each strike is its real distance.
+  "10% gap" is the loss per lot if the stock opens 10% away from today's price.
+  Selling options carries theoretically unlimited risk on the CE leg; a small premium can turn into a large loss on a gap move. Stock options settle by delivery. For learning and personal use; not investment advice.
 </p>
 
 </div>
 <div id="tab-dummy" hidden>
   <div class="kpis" id="dummy-kpis"></div>
-  <div class="dummy-wrap"><h2>Open dummy positions</h2><p id="dummy-open-note">Paper trades only — no real orders. MTM updates with calculator data / daily mark.</p><table id="dummy-open"></table></div>
+  <div class="dummy-wrap"><h2>Open dummy positions</h2><p id="dummy-open-note">Paper trades only, no real orders. Sold at bid, marked and closed at ask, after charges. Marked every 10 minutes in market hours.</p><table id="dummy-open"></table></div>
   <div class="dummy-wrap"><h2>Trade log (closed)</h2>
   <div style="margin:0 16px 12px;display:flex;gap:8px;flex-wrap:wrap">
     <button type="button" id="export-csv" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:9px;padding:8px 16px;font-weight:700;color:#33475c">Export CSV</button>
     <button type="button" id="export-xls" style="border:1px solid #cbd5e1;background:#f8fafc;border-radius:9px;padding:8px 16px;font-weight:700;color:#33475c">Export Excel</button>
-  </div><p>Every dummy trade taken, with entry, exit, reason and P&amp;L — profitability and benchmark record.</p><table id="dummy-log"></table></div>
+  </div><p>Every trade under the current rules, after charges. Cycle 1 (old rules, prices not tradeable) is archived in trades-cycle1-archive.json.</p><table id="dummy-log"></table></div>
   <div class="dummy-wrap"><h2>Benchmarks</h2><p>Same capital rules: plain NIFTY 2σ strangle and naive top-ROC name.</p><table id="dummy-bench"></table></div>
-  <p class="foot"><b>Rules:</b> 2σ strangle, both legs traded, combined premium ≥ ₹1, spread ≤ 10%, IV ≥ 1.2× 20-day realised vol, no event before expiry, ROC top quartile. Max 5 names, ≤60% of ₹10L deployed. Exits: 50% profit, 2× premium stop-loss, spot within 0.5σ of strike, 4 DTE. Judged after 3 cycles vs benchmarks.</p>
+  <p class="foot"><b>Rules:</b> 2σ strangle, both legs traded, at least 5 days to expiry, combined bid ≥ ₹1, spread ≤ 10%, IV (trading days) ≥ 1.2× 20-day realised vol, no trend toward a strike, not in F&amp;O ban, no event before expiry, ROC top quartile, stress ≤ 2% of capital. One name per sector, max 5 names, ≤60% of ₹10L deployed. Exits: 50% profit, 2× premium stop-loss, spot within 0.5σ of strike, 4 DTE. Judged after 3 cycles vs benchmarks.</p>
 </div>
 
 <div id="tab-builder" hidden>
@@ -406,7 +413,7 @@
       <button type="button" id="chain-all" class="reset-btn">ALL STRIKES</button>
     </div>
     <div style="overflow-x:auto"><table class="chain-table" id="chain-table"></table></div>
-    <p style="color:#71808f;font-size:12px;margin:8px 0 0">Live chain from Angel One (nearest expiry). Click a Call LTP / Put LTP to add that leg with the Buy/Sell + lots set above. Max OI highlighted green, ATM row yellow.</p></div>
+    <p style="color:#71808f;font-size:12px;margin:8px 0 0">Chain for the expiry selected at the top. Click a Call LTP / Put LTP to add that leg with the Buy/Sell + lots set above. Max OI highlighted green, ATM row yellow.</p></div>
   </div>
   <div style="margin-top:14px">
     <button type="button" class="chain-bar" id="oi-toggle">Open Interest Chart ▾</button>
@@ -426,7 +433,7 @@
       <div id="oi-summary" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 2px;font-size:13px;font-weight:700;color:#16324a"></div>
       <canvas id="oi-chart" width="1000" height="540" style="width:100%;height:540px;display:block;cursor:crosshair"></canvas>
       <div id="oi-tip" hidden style="position:absolute;z-index:40;pointer-events:none;background:rgba(255,255,255,.97);border:1px solid #1565c0;border-radius:8px;padding:8px 10px;font-size:12.5px;color:#16324a;box-shadow:0 8px 22px rgba(15,23,42,.16);min-width:190px"></div>
-      <p style="color:#71808f;font-size:12px;margin:4px 0 0"><span style="color:#1d9d57">■</span> Call OI &nbsp;<span style="color:#d43a2f">■</span> Put OI (Opstra colours) &nbsp;·&nbsp; <span style="color:#1565c0">━</span> PCR per strike (right axis) &nbsp;·&nbsp; dashed = spot · dotted = ATM · ◆ max pain · ◇ modified max pain (OI weighted toward spot). Click legend to show/hide a series; hover for strike detail. Near strikes around spot, live chain OI.</p>
+      <p style="color:#71808f;font-size:12px;margin:4px 0 0"><span style="color:#1d9d57">■</span> Call OI &nbsp;<span style="color:#d43a2f">■</span> Put OI &nbsp;·&nbsp; <span style="color:#1565c0">━</span> PCR per strike (right axis) &nbsp;·&nbsp; dashed = spot · dotted = ATM · ◆ max pain · ◇ modified max pain (OI weighted toward spot). Click legend to show/hide a series; hover for strike detail. Near strikes around spot, live chain OI.</p>
     </div>
   </div>
 </div>
@@ -468,10 +475,10 @@
       </div>
     </div>
     <div id="ctab-greeks" hidden><div style="overflow-x:auto"><table class="chain-table" id="b-greeks-table"></table></div>
-      <label style="font-size:13px;margin-right:18px"><input type="checkbox" id="g-decimals"> Greeks in Decimals</label>
-      <label style="font-size:13px"><input type="checkbox" id="g-rs"> Greeks in Rs</label></div>
+      <label style="font-size:13px;margin-right:18px"><input type="checkbox" id="g-decimals"> Greeks per share (off = ₹ for the position)</label>
+      <label style="display:none"><input type="checkbox" id="g-rs"> Greeks in Rs</label></div>
     <div id="ctab-pnl" hidden><table class="chain-table" id="b-pnl-table"></table>
-      <p style="color:#71808f;font-size:12px">Current price = theoretical (Black-Scholes at scenario spot/IV/date). Before brokerage/taxes.</p></div>
+      <p style="color:#71808f;font-size:12px">Current price = theoretical (Black-Scholes at scenario spot/IV/date). Before charges.</p></div>
   </div>
 </div>
 
@@ -554,9 +561,49 @@ function expiryFmt(iso){
 }
 function capital(){ return Math.max(0, +document.getElementById("cap").value || 0); }
 
-function totals(s, cap){
-  var lots = s.total_margin > 0 ? Math.floor(cap / s.total_margin) : 0;
-  var tp = lots * s.total_pnl;
+/* ---- money helpers: same formulas as backend/sigma_common.py ---- */
+var RATES0={brokerage_per_order:20,stt_sell:0.0015,txn_nse:0.0003553,txn_bse:0.000325,sebi:0.000001,stamp_buy:0.00003,gst:0.18};
+var RULES0={capital:1000000,margin_per_name:0.15,stress_per_name:0.02,min_iv_rv:1.2,max_spread_pct:10,min_combined:1,min_dte:5};
+function fees(sell,buy,orders,sym){var r=(PAYLOAD&&PAYLOAD.rates)||RATES0,tn=sell+buy,br=r.brokerage_per_order*orders,
+  tx=tn*(sym==="SENSEX"?r.txn_bse:r.txn_nse),se=tn*r.sebi;
+  return br+tx+se+r.stt_sell*sell+r.stamp_buy*buy+r.gst*(br+tx+se);}
+function legsUsed(s){return (s.CE.pnl!=null?1:0)+(s.PE.pnl!=null?1:0);}
+function single(s){return legsUsed(s)===1;}
+function buffer(){var e=document.getElementById("buf");return e?+e.value/100:1;}
+function gapLoss(r,s,pct){var up=s.CE.pnl!=null?Math.max(0,r.spot*(1+pct/100)-s.CE.strike):0,dn=s.PE.pnl!=null?Math.max(0,s.PE.strike-r.spot*(1-pct/100)):0;
+  return Math.max(Math.max(up,dn)*r.lot-s.total_pnl,0);}
+function net1(r,s){ /* one lot, both legs expire worthless, after charges */
+  if(!s.total_pnl||!s.total_margin)return null;
+  var n=s.total_pnl-fees(s.total_pnl,0,legsUsed(s),r.sym),p=n/s.total_margin*100;return {net:n,pct:p,day:p/Math.max(r.dte,1)};}
+function rejectReason(r){ /* the Sigma Book entry rules, in the same order as sigma_screen.py */
+  var R0=(PAYLOAD&&PAYLOAD.rules)||RULES0,s=r.sigmas[2],ce=s.CE,pe=s.PE;
+  if(r.index)return "index";
+  if(r.dte<R0.min_dte)return "too close to expiry";
+  if(!ce.strike||!pe.strike||ce.stale||pe.stale||!ce.vol||!pe.vol||!ce.oi||!pe.oi)return "leg not traded";
+  if([ce,pe].some(function(l){return l.spread_pct==null||l.spread_pct>R0.max_spread_pct||!(l.bid>0);}))return "spread above 10%";
+  var prem=ce.bid+pe.bid;if(prem<R0.min_combined)return "premium below ₹1";
+  if(!(r.iv_rv>=R0.min_iv_rv))return "IV/RV below 1.2";
+  if(s.total_pct==null||s.total_pct<eligibleROC)return "return not in top quarter";
+  if(r.ret20==null)return "20-day return unknown";
+  var d=r.ret20>0?ce.dist:pe.dist;if(Math.abs(r.ret20)>0.5*Math.abs(d))return "trend toward strike";
+  if(r.ban)return "F&O ban";
+  if(r.events&&r.events.length)return "event before expiry";
+  if(r.ban==null||r.events==null)return "ban list or events not checked";
+  var s3=r.sigmas[3],k=function(l){return l.strike!=null?l.strike:l.target;};
+  var st=Math.max(k(s3.CE)-ce.strike,pe.strike-k(s3.PE))*r.lot-prem*r.lot;
+  if(st>R0.stress_per_name*R0.capital)return "stress cap";
+  if(s.total_margin>R0.margin_per_name*R0.capital)return "margin cap";
+  return null;}
+function tags(r){var h="",t=function(bg,fg,x,ti){return '<span title="'+esc(ti).replace(/"/g,"&quot;")+'" style="display:inline-block;margin:3px 4px 0 0;background:'+bg+';color:'+fg+';border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">'+esc(x)+"</span>";};
+  if(r.ban)h+=t("#fee2e2","#991b1b","F&O ban","No fresh positions allowed today");
+  if(r.events&&r.events.length)h+=t("#fef3c7","#92400e",r.events[0].what.slice(0,18)+" "+r.events[0].date.slice(8)+"/"+r.events[0].date.slice(5,7),r.events.map(function(e){return e.date+" "+e.what;}).join(" | "));
+  if(!r.index&&r.dte<=4){var s=r.sigmas[2],cv=r.spot*r.lot*0.5,m=s.total_margin?Math.min(cv,1.5*s.total_margin):cv;
+    h+=t("#e0e7ff","#3730a3","Delivery week","Stock options settle by delivery. On expiry day margin for a sold option can rise to about "+inr(m)+" a lot (lower of 50% of contract value or 1.5x normal margin). Exit before expiry day.");}
+  if(r.iv_flag)h+=t("#f1f5f9","#475569","IV "+r.iv_flag,"At-the-money IV could not be read cleanly. Treat sigma levels as approximate.");
+  return h;}
+function totals(s, cap, sym){
+  var lots = s.total_margin > 0 ? Math.floor(cap * buffer() / s.total_margin) : 0;
+  var tp = lots ? lots * s.total_pnl - fees(lots * s.total_pnl, 0, legsUsed(s), sym) : 0;
   var roc = cap > 0 ? tp / cap * 100 : null;
   return {lots: lots, deployed: lots * s.total_margin, tp: tp, roc: roc};
 }
@@ -571,39 +618,30 @@ function legCells(l, n){
     var target = (l && l.target) ? "<br><small>target " + strikeFmt(l.target) + "</small>" : "";
     return '<td colspan="2" class="s' + n + '"><span class="none">no strike listed</span>' + target + "</td>";
   }
-  var dist = (l.dist > 0 ? "+" : "") + l.dist + "%";
+  var dist = (l.dist > 0 ? "+" : "") + l.dist + "%" + (l.sig_x != null ? " · " + l.sig_x.toFixed(1) + "σ" : "");
   return '<td class="s' + n + '" title="Volume ' + l.vol.toLocaleString("en-IN") +
       " · OI " + l.oi.toLocaleString("en-IN") + '">' +
       '<span class="strike ' + liqClass(l) + '">' + strikeFmt(l.strike) + "</span> (" + dist + ")" +
       "<br><small>" + (l.stale ? '<span class="ill">no trade / stale prem</span>' : (l.prem_at_bid ? "prem " + num(l.bid,2) + " <b>@bid</b> (LTP " + num(l.prem,2) + ")" : "prem " + num(l.prem, 2)) + (l.spread_pct!=null ? " · spr " + l.spread_pct + "%" : "") + (l.delta!=null ? " · Δ " + l.delta : "")) + "</small></td>" +
-    '<td class="s' + n + ' pnl">' + (l.stale || l.pnl === null ? "—" : inr(l.pnl) + "<br><small>(" + l.pnl_pct + "%)</small>") + "</td>";
+    '<td class="s' + n + ' pnl">' + (l.stale || l.pnl === null ? "—" : inr(l.pnl) + "<br><small>(" + (l.pnl_pct==null?"margin n/a":l.pnl_pct + "%") + ")</small>") + "</td>";
 }
 
-function totalCell(s, n, cap){
-  if(s.total_pnl==null||!s.total_margin) return '<td class="s' + n + ' total"><span class="none">— no tradeable leg</span></td>';
-  var single=(s.CE.stale||s.CE.none||s.PE.stale||s.PE.none);
-  var t = totals(s, cap);
+function totalCell(s, n, cap, r){
+  if(s.total_pnl==null||!s.total_margin) return '<td class="s' + n + ' total"><span class="none">— '+(s.total_pnl?"margin unavailable":"no tradeable leg")+'</span></td>';
+  var one=single(s), t = totals(s, cap, r.sym), nt = net1(r, s);
   var perLotPct = (s.total_pct === null || s.total_pct === undefined) ? "—" : s.total_pct + "%";
   return '<td class="s' + n + ' total"><b>' + inr(t.tp) + "</b><br>" + pctPill(t.roc) + (s.score!=null ? ' <span class="pct hi" title="Sigma Score: ROC '+s.score_parts.roc+'/40 · IV '+s.score_parts.iv+'/25 · Spread '+s.score_parts.spread+'/20 · Liquidity '+s.score_parts.liq+'/15">Score '+s.score+'</span>' : "") +
-    (single?'<br><small style="color:#b45309;font-weight:700">⚠ single-leg only ('+(s.CE.stale||s.CE.none?'CE':'PE')+' not tradeable)</small>':"") +
+    (one?'<br><small style="color:#b45309;font-weight:700">⚠ single-leg only ('+(s.CE.pnl==null?'CE':'PE')+' not tradeable)</small>':"") +
     "<br><small>" + t.lots + " lots · margin " + inr(t.deployed) + " of " + inr(cap) +
     "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) +
-    "</small></td>";
+    (nt ? "<br>after charges " + inr(nt.net) + " · " + nt.day.toFixed(3) + "%/day" : "") +
+    '<br><span class="ill">10% gap: −' + inr(gapLoss(r, s, 10)) + " / lot</span></small></td>";
 }
 
 function sigmasShown(){ return view === "all" ? [1, 2, 3] : [+view]; }
 
 var eligibleOnly = false;
-function isEligible(r){
-  var s=r.sigmas[2], ce=s.CE, pe=s.PE;
-  if(!ce||!pe||ce.none||pe.none||ce.stale||pe.stale) return false;
-  if(!ce.vol||!pe.vol) return false;
-  if(((ce.prem_at_bid?ce.bid:ce.prem)||0)+((pe.prem_at_bid?pe.bid:pe.prem)||0) < 1) return false;
-  if(ce.spread_pct==null || ce.spread_pct>10) return false;
-  if(pe.spread_pct==null || pe.spread_pct>10) return false;
-  if(!r.iv_rv || r.iv_rv < 1.2) return false;
-  return s.total_pct!=null && s.total_pct >= eligibleROC;
-}
+function isEligible(r){return rejectReason(r)===null;}
 var eligibleROC = 0;
 function currentRows(){
   var q = document.getElementById("q").value.trim().toUpperCase();
@@ -613,8 +651,11 @@ function currentRows(){
   var rows = DATA.filter(function(r){ return r.sym.indexOf(q) !== -1 && (!eligibleOnly || isEligible(r)); });
   if (sortSigma){
     rows = rows.slice().sort(function(a, b){
-      var av = sortSigma==="score" ? a.sigmas[2].score : a.sigmas[sortSigma].total_pct;
-      var bv = sortSigma==="score" ? b.sigmas[2].score : b.sigmas[sortSigma].total_pct;
+      function val(r){var n=(sortSigma==="score"||sortSigma==="day")?2:sortSigma,s=r.sigmas[n];
+        if(single(s))return null; /* one-leg totals are not comparable: always last */
+        if(sortSigma==="day"){var x=net1(r,s);return x?x.day:null;}
+        return sortSigma==="score"?s.score:s.total_pct;}
+      var av=val(a),bv=val(b),na=av==null,nb=bv==null;if(na||nb)return na&&nb?0:na?1:-1;
       av = (av === null || av === undefined) ? -Infinity : av;
       bv = (bv === null || bv === undefined) ? -Infinity : bv;
       return sortDir === -1 ? bv - av : av - bv; // sortDir -1 => highest first
@@ -633,19 +674,19 @@ function renderTable(rows, cap){
     h += '<th class="s' + n + '">PE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
          '<th class="s' + n + '">CE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
          '<th class="s' + n + ' sortable" data-sort="' + n + '" title="Click to sort by ' + n +
-         'σ total P&amp;L %">Total Est. P&amp;L (%)<span class="arrow">' + arrow + "</span></th>";
+         'σ total P&amp;L %">Total after charges (%)<span class="arrow">' + arrow + "</span></th>";
   });
   h += "</tr></thead><tbody>";
   if (!rows.length){
     h += '<tr><td colspan="' + (4 + ns.length * 5) + '"><div class="empty">No stock matches — none eligible right now (filters are strict; live spreads decide).</div></td></tr>';
   }
   rows.forEach(function(r){
-    h += '<tr><td class="stock">' + r.sym + "<br><small>lot " + r.lot.toLocaleString("en-IN") + "</small></td>" +
-      "<td>" + num(r.spot, 2) + "</td><td>" + r.atm_iv + "%" + (r.rv20 ? "<br><small>RV " + r.rv20 + "% · IV/RV " + r.iv_rv + "</small>" : "") + "</td>" +
+    h += '<tr><td class="stock">' + r.sym + "<br><small>lot " + r.lot.toLocaleString("en-IN") + "</small><br>" + tags(r) + "</td>" +
+      "<td>" + num(r.spot, 2) + "</td><td>" + r.atm_iv + "%" + (r.rv20 ? "<br><small title=\"IV on trading days, compared with 20-day realised volatility\">" + (r.iv_trd != null ? "IV(td) " + r.iv_trd + "%<br>" : "") + "RV " + r.rv20 + "%<br>IV/RV " + r.iv_rv + "</small>" : "") + "</td>" +
       "<td>" + expiryFmt(r.expiry) + "<br><small>" + r.dte + "d to expiry</small></td>";
     ns.forEach(function(n){
       var s = r.sigmas[n];
-      h += legCells(s.PE, n) + legCells(s.CE, n) + totalCell(s, n, cap);
+      h += legCells(s.PE, n) + legCells(s.CE, n) + totalCell(s, n, cap, r);
     });
     h += "</tr>";
   });
@@ -662,12 +703,12 @@ function legCard(l, side, n){
     return '<div class="leg s' + n + '"><div class="side">' + side + '</div>' +
       '<span class="none">no strike listed</span>' + target + "</div>";
   }
-  var dist = (l.dist > 0 ? "+" : "") + l.dist + "%";
+  var dist = (l.dist > 0 ? "+" : "") + l.dist + "%" + (l.sig_x != null ? " · " + l.sig_x.toFixed(1) + "σ" : "");
   return '<div class="leg s' + n + '"><div class="side">' + side + " · " + n + 'σ</div>' +
     '<span class="strike ' + liqClass(l) + '">' + strikeFmt(l.strike) + "</span> (" + dist + ")" +
     (l.stale ? '<div class="row"><span class="ill">no trade / stale prem</span></div>'
       : '<div class="row"><span>Premium</span><span>' + (l.prem_at_bid?num(l.bid,2)+" @bid (LTP "+num(l.prem,2)+")":num(l.prem, 2)) + "</span></div>" +
-        '<div class="row"><span>P&amp;L / lot</span><span class="pnl">' + inr(l.pnl) + " (" + l.pnl_pct + "%)</span></div>") +
+        '<div class="row"><span>P&amp;L / lot</span><span class="pnl">' + (l.pnl==null?"—":inr(l.pnl)) + " (" + (l.pnl_pct==null?"margin n/a":l.pnl_pct + "%") + ")</span></div>") +
     '<div class="sub">Vol ' + l.vol.toLocaleString("en-IN") + " · OI " + l.oi.toLocaleString("en-IN") + "</div></div>";
 }
 
@@ -681,16 +722,18 @@ function renderCards(rows, cap){
   rows.forEach(function(r){
     h += '<div class="card"><div class="head"><div><span class="sym">' + r.sym + '</span>' +
       '<div class="sub">Lot ' + r.lot.toLocaleString("en-IN") + " · ATM IV " + r.atm_iv +
-      "% · Exp " + expiryFmt(r.expiry) + " (" + r.dte + 'd)</div></div>' +
+      "% · Exp " + expiryFmt(r.expiry) + " (" + r.dte + 'd)</div>' + tags(r) + '</div>' +
       '<div class="spot">' + num(r.spot, 2) + '<div class="sub">spot</div></div></div>';
     ns.forEach(function(n){
-      var s = r.sigmas[n], t = totals(s, cap);
-      if(s.total_pnl==null||!s.total_margin){h += '<div class="legs">' + legCard(s.PE, "PE", n) + legCard(s.CE, "CE", n) + '</div><div class="tot"><span class="none">— no tradeable leg</span></div>'; return;}
+      var s = r.sigmas[n], t = totals(s, cap, r.sym), nt = net1(r, s);
+      if(s.total_pnl==null||!s.total_margin){h += '<div class="legs">' + legCard(s.PE, "PE", n) + legCard(s.CE, "CE", n) + '</div><div class="tot"><span class="none">— '+(s.total_pnl?"margin unavailable":"no tradeable leg")+'</span></div>'; return;}
       var perLotPct = (s.total_pct === null || s.total_pct === undefined) ? "—" : s.total_pct + "%";
       h += '<div class="legs">' + legCard(s.PE, "PE", n) + legCard(s.CE, "CE", n) + "</div>" +
         '<div class="tot"><div><b>' + inr(t.tp) + "</b> " + pctPill(t.roc) + "</div>" +
+        (single(s)?'<div style="color:#b45309;font-weight:700;font-size:12px">⚠ single-leg only ('+(s.CE.pnl==null?"CE":"PE")+' not tradeable)</div>':"") +
         '<div class="sub">' + n + "σ · " + t.lots + " lots · margin " + inr(t.deployed) +
-        "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) + "</div></div>";
+        "<br>1 lot: " + inr(s.total_pnl) + " (" + perLotPct + ") · margin " + inr(s.total_margin) +
+        (nt ? "<br>after charges " + inr(nt.net) + " · " + nt.day.toFixed(3) + "%/day" : "") + '<br><span class="ill">10% gap: −' + inr(gapLoss(r, s, 10)) + " / lot</span>" + (s.score != null ? " · Score " + s.score : "") + "</div></div>";
     });
     h += "</div>";
   });
@@ -709,9 +752,12 @@ function render(){
     segBtns[j].classList.toggle("on", segBtns[j].getAttribute("data-view") === view);
   }
   var rows = currentRows();
-  document.getElementById("count").innerHTML =
-    (eligibleOnly ? "Eligible only: <b>" + rows.length + "</b> of " + DATA.length + " stocks <small>(2σ: both legs traded, combined prem ≥₹1, spread ≤10% each, IV/RV ≥1.2, ROC top quartile ≥" + eligibleROC.toFixed(2) + "%)</small>"
-                  : "Showing <b>" + rows.length + "</b> of " + DATA.length + " stocks");
+  var P0=PAYLOAD||{},td=istNow().toISOString().slice(0,10),unk=[P0.banFor>=td?"":"ban list",P0.eventsChecked===td?"":"results dates"].filter(Boolean);
+  var note=unk.length&&DATA.length?'<br><span class="ill">⚠ '+unk.join(" and ")+' not checked today</span>':"";
+  if(eligibleOnly){var tally={};DATA.forEach(function(r){var w=rejectReason(r);if(w)tally[w]=(tally[w]||0)+1;});
+    document.getElementById("count").innerHTML="Passes every Sigma Book rule: <b>"+rows.length+"</b> of "+DATA.length+"<br><small>"+
+      Object.keys(tally).sort(function(a,b){return tally[b]-tally[a];}).map(function(k){return esc(k)+" "+tally[k];}).join(" · ")+"</small>"+note;
+  }else document.getElementById("count").innerHTML="Showing <b>"+rows.length+"</b> of "+DATA.length+" stocks"+note;
   renderTable(rows, cap);
   renderCards(rows, cap);
 }
@@ -725,9 +771,10 @@ function setSort(n, toggle){
 
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("cap").addEventListener("input", render);
+document.getElementById("buf").addEventListener("change", render);
 document.getElementById("sortsel").addEventListener("change", function(){
   if (!this.value){ sortSigma = null; render(); }
-  else if (this.value === "score"){ sortSigma = "score"; sortDir = -1; render(); }
+  else if (this.value === "score" || this.value === "day"){ sortSigma = this.value; sortDir = -1; render(); }
   else setSort(+this.value, false);
 });
 document.getElementById("eligible-btn").addEventListener("click", function(){
@@ -750,28 +797,76 @@ for (var j = 0; j < segBtns.length; j++){
   });
 }
 
-function loadData(){
-  fetch('data.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(p=>{
+/* snapshot time parsed from the published label, always read as IST */
+function asofMs(lb){
+  var m=String(lb||"").match(/(\d{1,2}) ([A-Z][a-z]{2}) (\d{4}), (\d{1,2}):(\d{2}) (am|pm)/);
+  if(!m)return null;
+  var mo=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].indexOf(m[2]);
+  return Date.UTC(+m[3],mo,+m[1],(+m[4]%12)+(m[6]==="pm"?12:0),+m[5])-330*60000;
+}
+function istNow(){return new Date(Date.now()+330*60000);} /* read with getUTC* */
+function fnoOpen(){var d=istNow(),w=d.getUTCDay(),m=d.getUTCHours()*60+d.getUTCMinutes();
+  var hol=(PAYLOAD&&PAYLOAD.holidays)||[];return w>0&&w<6&&hol.indexOf(d.toISOString().slice(0,10))<0&&m>=555&&m<=940;} /* 9:15-15:40 */
+function paintFreshness(){
+  var a=document.getElementById("asof");if(!a||!PAYLOAD)return;
+  var lb=PAYLOAD.asofLabel||"",ms=asofMs(lb),age=ms==null?null:Math.max(0,Math.round((Date.now()-ms)/60000));
+  var sameDay=ms!=null&&new Date(ms+330*60000).toISOString().slice(0,10)===istNow().toISOString().slice(0,10);
+  var tag,bg,pill="",cls="";
+  if(age==null){tag="Last close";bg="#f59e0b";}
+  else if(fnoOpen()&&sameDay&&age<=20){tag="Live";bg="#22c55e";pill=age<=1?"just updated":age+" min old";cls=age>12?"amber":"";}
+  else if(fnoOpen()){tag="Delayed";bg="#f87171";pill=age<120?age+" min old":age<2880?Math.round(age/60)+" h old":Math.round(age/1440)+" days old";cls="red";}
+  else{tag="Last close";bg="#f59e0b";}
+  var im=istNow().getUTCHours()*60+istNow().getUTCMinutes();
+  if(fnoOpen()&&im>=915&&tag==="Live"){pill="cash closing auction: stock prices are frozen";cls="amber";}
+  a.innerHTML=esc(lb.replace(/ \((live|market closed[^)]*)\)/,""))+'<span class="tag" style="background:'+bg+';color:#052e12">'+tag+"</span>"+
+    (pill?'<span id="ux-fresh" class="'+cls+'">'+pill+"</span>":"");
+}
+setInterval(paintFreshness,30000);
+setInterval(function(){if(!document.hidden&&fnoOpen())loadData(true);},120000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden){paintFreshness();if(fnoOpen())loadData(true);}});
+/* ---- data loading. Files may be encrypted by publish.py; then only the password opens them ---- */
+function b64u(s){var b=atob(s),u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;}
+function deriveBits(pw,j){return crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]).then(function(k){
+  return crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:b64u(j.salt),iterations:j.it},k,256);});}
+function openWith(bits,j){return crypto.subtle.importKey("raw",bits,"AES-GCM",false,["decrypt"]).then(function(k){
+  return crypto.subtle.decrypt({name:"AES-GCM",iv:b64u(j.iv)},k,b64u(j.ct));}).then(function(buf){
+  return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).json();});}
+function savedBits(j){try{var o=JSON.parse(sessionStorage.getItem("sigma-key")||"null");return o&&o.salt===j.salt?b64u(o.k):null;}catch(e){return null;}}
+function rawJSON(f){return fetch(f+"?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(f+" "+r.status);return r.json();});}
+function fetchJSON(f){return rawJSON(f).then(function(j){
+  if(!j||!j.sigmaEnc)return j;
+  var b=savedBits(j);if(!b){if(window.sigmaLock)sigmaLock();throw new Error("locked");}
+  return openWith(b,j).catch(function(){try{sessionStorage.removeItem("sigma-key");}catch(e){}if(window.sigmaLock)sigmaLock();throw new Error("locked");});});}
+var EXP=""; /* "" = current expiry, "_next" = the one after */
+function setExpiry(x){
+  if(x===EXP)return;
+  if(typeof bLegs!=="undefined"&&bLegs.length&&!confirm("Switching expiry clears the legs in the Builder. Saved strategies are not affected. Continue?"))return;
+  fetchJSON("data"+x+".json").then(function(p){
+    EXP=x;PAYLOAD=p;DATA=p.rows||[];bLegs=[];bSel=-1;bZoom=null;CHAIN=null;paintExpiry();afterData();
+    if(bInit){syncBuilderStock();loadChain();renderLegs();drawBuilder();}
+  }).catch(function(e){if(window.uxToast)uxToast(x?"That expiry is not published yet":"Could not load the current expiry");});
+}
+function paintExpiry(){document.querySelectorAll("[data-exp]").forEach(function(b){b.classList.toggle("on",b.getAttribute("data-exp")===EXP);});}
+function afterData(){
+  paintFreshness();var l=document.getElementById("lastupd");if(l)l.textContent=PAYLOAD.marginLabel||PAYLOAD.asofLabel;
+  render();renderDummy();if(!document.getElementById("tab-builder").hidden){initBuilder();drawBuilder();}
+}
+function loadData(quiet){
+  fetchJSON("data"+EXP+".json").then(p=>{
+    if(quiet===true&&PAYLOAD&&p.asofLabel===PAYLOAD.asofLabel&&p.marginLabel===PAYLOAD.marginLabel)return;
     PAYLOAD=p; DATA=p.rows||[];
-    var a=document.getElementById('asof'); if(a){var closed=/market closed|last close/i.test(p.asofLabel||'');a.innerHTML=p.asofLabel+'<span class="tag" style="background:'+(closed?'#f59e0b':'#22c55e')+';color:#052e12">'+(closed?'Last close':'Live')+'</span>';}
-    var ma=document.getElementById('meta-asof'); if(ma) ma.textContent=p.asofLabel; var mm=document.getElementById('meta-margin'); if(mm) mm.textContent=p.marginLabel; var l=document.getElementById('lastupd'); if(l) l.textContent=p.marginLabel||p.asofLabel;
-    render(); renderDummy(); if(!document.getElementById('tab-builder').hidden){initBuilder();drawBuilder();}
-  }).catch(e=>{var a=document.getElementById('asof'); if(a) a.textContent='Could not load data — tap Refresh';});
+    afterData();
+  }).catch(e=>{if(quiet===true)return;var a=document.getElementById('asof'); if(a&&e.message!=='locked') a.textContent='Could not load data — tap Refresh';});
 }
 
 var TRADES=null;
 function esc(x){return String(x==null?"—":x).replace(/&/g,"&amp;").replace(/</g,"&lt;");}
-function signed(n){if(n==null)return "—";var c=n>=0?"pos":"neg";return '<span class="'+c+'">'+(n>=0?"+":"−")+inr(Math.abs(n))+"</span>";}
-function curPrem(pos,side){
-  var r=DATA.filter(function(x){return x.sym===pos.sym;})[0];
-  if(r){var l=r.sigmas[2][side]; if(l && !l.none && !l.stale && l.strike===pos[side.toLowerCase()+"Strike"])
-    return (l.prem_at_bid&&l.ask>0)?l.ask:l.prem;} /* sold leg marked at ask when wide/illiquid */
-  return pos["cur"+side+"Prem"];
-}
+function signed(n){if(n==null)return "—";n=Math.abs(n)<0.5?0:n;var c=n>=0?"pos":"neg";return '<span class="'+c+'">'+(n>=0?"+":"−")+inr(Math.abs(n))+"</span>";}
+function curPrem(pos,side){return pos["cur"+side+"Prem"];} /* buyback price (ask), marked every 10 minutes by sigma_mark.py */
 function posMTM(pos){
-  var ce=curPrem(pos,"CE"), pe=curPrem(pos,"PE");
-  if(ce==null||pe==null) return null;
-  return (pos.entryPrem-(ce+pe))*pos.lot*pos.lots;
+  if(pos.mtm!=null)return pos.mtm;
+  var ce=curPrem(pos,"CE"),pe=curPrem(pos,"PE");if(ce==null||pe==null)return null;
+  var q=pos.lot*pos.lots,x=ce+pe;return (pos.entryPrem-x)*q-fees(pos.entryPrem*q,x*q,4,pos.sym);
 }
 function renderDummy(){
   if(!TRADES) return;
@@ -782,17 +877,17 @@ function renderDummy(){
   var deployed=open.reduce(function(a,x){return a+(x.margin||0);},0);
   var cap=TRADES.capital||1000000, total=realised+(known?openMTM:0);
   document.getElementById("dummy-kpis").innerHTML=
-    [["Dummy capital",inr(cap)],["Deployed margin",inr(deployed)],["Open MTM",known?signed(openMTM):"—"],
-     ["Realised P&L",signed(realised)],["Total P&L",signed(total)+" <small>("+(total/cap*100).toFixed(2)+"%)</small>"],
+    [["Dummy capital",inr(cap)],["Deployed margin",inr(deployed)],["Open MTM (net)",known?signed(openMTM):"—"],
+     ["Realised P&L (net)",signed(realised)],["Total P&L",signed(total)+" <small>("+(total/cap*100).toFixed(2)+"%)</small>"],
      ]
     .map(function(k){return '<div class="kpi"><div class="l">'+k[0]+'</div><div class="v">'+k[1]+"</div></div>";}).join("");
   var h="<thead><tr><th class='stock'>Stock</th><th>Entry</th><th>PE / CE strikes</th><th>Entry prem</th><th>Current prem</th><th>Lots</th><th>Margin</th><th>MTM</th><th>Exit triggers</th></tr></thead><tbody>";
   if(!open.length) h+='<tr><td colspan="9"><div class="empty">No open dummy positions yet. Sigma Book screens continuously in market hours and enters when all filters pass.</div></td></tr>';
   open.forEach(function(x){var ce=curPrem(x,"CE"),pe=curPrem(x,"PE");
     h+="<tr><td class='stock'>"+esc(x.sym)+"<br><small>exp "+esc(x.expiry)+"</small></td><td>"+esc(x.entryDate)+" "+esc(x.entryTime||"")+"<br><small>spot "+esc(x.entrySpot)+"</small></td>"+
-    "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"<br><small>PE "+num(x.pePrem,2)+" · CE "+num(x.cePrem,2)+"</small></td><td>"+(ce==null||pe==null?"—":num(ce+pe,2)+"<br><small>PE "+num(pe,2)+" · CE "+num(ce,2)+" · spot "+esc(x.spot)+"</small>")+"</td>"+
+    "<td>"+strikeFmt(x.peStrike)+" / "+strikeFmt(x.ceStrike)+"</td><td>"+num(x.entryPrem,2)+"<br><small>PE "+num(x.pePrem,2)+" · CE "+num(x.cePrem,2)+"</small></td><td>"+(ce==null||pe==null?"—":num(ce+pe,2)+"<br><small>PE "+num(pe,2)+" · CE "+num(ce,2)+" · spot "+esc(x.spot)+(x.markedAt?"<br>"+esc(x.markedAt):"")+(x.markNote?'<br><span class="ill">'+esc(x.markNote)+"</span>":"")+"</small>")+"</td>"+
     "<td>"+x.lots+"</td><td>"+inr(x.margin)+"</td><td>"+signed(posMTM(x))+"</td>"+
-    "<td><small>TP prem ≤ "+num(x.entryPrem/2,2)+"<br>SL prem ≥ "+num(x.entryPrem*2,2)+"</small></td></tr>";});
+    "<td><small>TP prem ≤ "+num(x.entryPrem/2,2)+"<br>SL prem ≥ "+num(x.entryPrem*2,2)+"<br>spot within 0.5σ · 4 days left</small></td></tr>";});
   document.getElementById("dummy-open").innerHTML=h+"</tbody>";
   h="<thead><tr><th class='stock'>Stock</th><th>Cycle</th><th>Entry</th><th>Exit</th><th>Strikes PE/CE</th><th>Prem in → out</th><th>Lots</th><th>P&L</th><th>Reason</th></tr></thead><tbody>";
   if(!closed.length) h+='<tr><td colspan="9"><div class="empty">No closed trades yet — log fills as dummy trades exit.</div></td></tr>';
@@ -809,7 +904,7 @@ function renderDummy(){
   document.getElementById("dummy-bench").innerHTML=h+"</tbody>";
 }
 function loadTrades(){
-  fetch('trades.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(t=>{TRADES=t;renderDummy();})
+  fetchJSON('trades.json').then(t=>{TRADES=t;renderDummy();})
   .catch(e=>{document.getElementById("dummy-open-note").textContent="Could not load dummy book data — tap Refresh.";});
 }
 function showTab(which){
@@ -823,12 +918,12 @@ function showTab(which){
   if(which==="builder"){ initBuilder(); requestAnimationFrame(function(){drawBuilder();}); setTimeout(drawBuilder,120); }
 }
 function tradeRows(){
-  var rows=[["Stock","Cycle","Status","Entry Date","Entry Time","Exit Date","Exit Time","Expiry","PE Strike","CE Strike","PE Prem","CE Prem","Entry Prem","Exit/Current Prem","Lot Size","Lots","Margin","P&L / MTM","Exit Reason"]];
+  var rows=[["Stock","Cycle","Status","Entry Date","Entry Time","Exit Date","Exit Time","Expiry","PE Strike","CE Strike","PE Prem","CE Prem","Entry Prem","Exit/Current Prem","Lot Size","Lots","Margin","Charges","Net P&L / MTM","Exit Reason"]];
   if(!TRADES||!TRADES.positions) return rows;
   TRADES.positions.forEach(function(x){
     var cur=(x.status==="closed")?x.exitPrem:((x.curCEPrem!=null&&x.curPEPrem!=null)?+(x.curCEPrem+x.curPEPrem).toFixed(2):"");
     var pnl=(x.status==="closed")?x.pnl:posMTM(x);
-    rows.push([x.sym,x.cycle,x.status,x.entryDate,x.entryTime||"",x.exitDate||"",x.exitTime||"",x.expiry,x.peStrike,x.ceStrike,x.pePrem,x.cePrem,x.entryPrem,cur,x.lot,x.lots,x.margin,pnl==null?"":Math.round(pnl*100)/100,x.exitReason||""]);
+    rows.push([x.sym,x.cycle,x.status,x.entryDate,x.entryTime||"",x.exitDate||"",x.exitTime||"",x.expiry,x.peStrike,x.ceStrike,x.pePrem,x.cePrem,x.entryPrem,cur,x.lot,x.lots,x.margin,x.charges==null?"":x.charges,pnl==null?"":Math.round(pnl*100)/100,x.exitReason||""]);
   });
   rows.push([]);
   rows.push(["Benchmark","Position","Status","Entry Prem","Exit/Current Prem","P&L","Exit Date","Exit Reason"]);
@@ -837,7 +932,7 @@ function tradeRows(){
 }
 function ensureTrades(cb){
   if(TRADES&&TRADES.positions){cb();return;}
-  fetch('trades.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();})
+  fetchJSON('trades.json')
     .then(function(t){TRADES=t;renderDummy();cb();})
     .catch(function(){alert('Trade log data could not load — tap Refresh and try export again.');});
 }
@@ -869,7 +964,7 @@ document.getElementById("tabbtn-dummy").addEventListener("click",function(){show
 document.getElementById("tabbtn-builder").addEventListener("click",function(){showTab("builder");});
 
 
-/* ===== Strategy Builder v2 (Opstra-style) ===== */
+/* ===== Strategy Builder v2  ===== */
 var bLegs=[], bInit=false, bDir="non", bForm={typ:"CE",side:"SELL"}, bPreset=null, bSel=-1, bSortClosed=false, bZoom=null, chainPage=0, chainPerPage=25;
 function ncdfB(x){return 0.5*(1+erfB(x/Math.SQRT2));}
 function erfB(x){var s=x<0?-1:1;x=Math.abs(x);var t=1/(1+0.3275911*x);
@@ -890,13 +985,25 @@ function bRow(){return DATA.filter(function(r){return r.sym===bSym();})[0];}
 function bSpot(){var r=bRow();return r?r.spot:0;}
 function scenSpot(){return bSpot()*(1+(+document.getElementById("s-spot").value||0)/100);}
 function scenIV(){var r=bRow();var iv=r?r.atm_iv:15;return iv*(1+(+document.getElementById("s-iv").value||0)/100)/100;}
+function bT(r){ /* years to expiry at the data snapshot; F&O closes 15:40 since 3 Aug 2026 */
+  var ms=asofMs(PAYLOAD&&PAYLOAD.asofLabel),h=15.67;
+  if(ms!=null){var d=new Date(ms+330*60000);h=d.getUTCHours()+d.getUTCMinutes()/60;}
+  return (Math.max(r.dte,0)+Math.max(15.67-h,0.25)/24)/365;}
 function scenT(){var r=bRow();var dte=r?r.dte:12;var nd=+document.getElementById("s-days").value||0;
-  return Math.max(dte-nd,0)/365;}
+  if(!r)return Math.max(dte-nd,0)/365;
+  return (dte>0&&nd>=dte)?0:Math.max(bT(r)-nd/365,0);}
 function legPrem(l){return l.prem;}
+function legMkt(l){ /* current market price: LTP when tight, mid when wide, entry price only when no quote */
+  var o=chainOpt(l.strike,l.typ);if(!o)return l.prem;
+  var tight=o.vol&&!(o.spread_pct!=null&&o.spread_pct>25);
+  if(tight&&o.ltp>0)return o.ltp;
+  if(o.bid>0&&o.ask>0)return (o.bid+o.ask)/2;
+  return o.ltp>0?o.ltp:l.prem;}
 function legIV(l){if(l.ivOverride)return l.ivOverride/100*(1+(+document.getElementById("s-iv").value||0)/100);var r=bRow();if(!r)return 0.15;
-  var T=Math.max(r.dte,1)/365,lo=0.01,hi=3;
+  var T=bT(r),lo=0.01,hi=3,mk=legMkt(l);
+  var S0=(chainOpt(l.strike,l.typ)&&CHAIN[r.sym].spot)||r.spot;
   for(var i=0;i<50;i++){var mid=(lo+hi)/2;
-    if(bsB(r.spot,l.strike,T,mid,l.typ)<l.prem)lo=mid;else hi=mid;}
+    if(bsB(S0,l.strike,T,mid,l.typ)<mk)lo=mid;else hi=mid;}
   return (lo+hi)/2*(1+(+document.getElementById("s-iv").value||0)/100);}
 function payoffAt(S,expiry){
   var r=bRow(); if(!r) return 0;
@@ -922,7 +1029,7 @@ function premFor(strike,typ){
     var o=row&&row[typ.toLowerCase()]; if(o&&o.ltp>0) return o.ltp;}
   for(var n=1;n<=3;n++){var l=r.sigmas[n]&&r.sigmas[n][typ];
     if(l&&!l.none&&l.strike===strike&&l.prem!=null) return l.prem;}
-  return Math.round(bsB(r.spot,strike,Math.max(r.dte,1)/365,r.atm_iv/100,typ)*20)/20;}
+  return Math.round(bsB(r.spot,strike,bT(r),r.atm_iv/100,typ)*20)/20;}
 var PRESETS={
  bull:[["Long Call",function(a,w){return[["BUY","CE",a]];}],
   ["Short Put",function(a,w){return[["SELL","PE",a]];}],
@@ -991,7 +1098,12 @@ function atmStrike(){var r=bRow();if(!r)return 0;
   if(CHAIN&&CHAIN[r.sym]){var ks=CHAIN[r.sym].rows.map(function(x){return x.k;}).filter(function(k){return k>r.spot;});
     if(ks.length)return Math.min.apply(null,ks);}
   var step=strikeStep();return Math.ceil(r.spot/step)*step;}
+function listedStrikes(){var r=bRow(),c=r&&CHAIN&&CHAIN[r.sym];
+  return c&&c.rows?c.rows.map(function(x){return x.k;}).sort(function(a,b){return a-b;}):[];}
+function snapStrike(k){var ks=listedStrikes();return ks.length?ks.reduce(function(a,x){return Math.abs(x-k)<Math.abs(a-k)?x:a;},ks[0]):k;}
 function strikeStep(){var r=bRow();if(!r)return 50;
+  var ks=listedStrikes(),i=ks.findIndex(function(k){return k>r.spot;});
+  if(i>0)return +(ks[i]-ks[i-1]).toFixed(2);
   return r.spot>20000?50:r.spot>5000?25:r.spot>1000?10:r.spot>500?5:2.5;}
 function openPreset(p){
   bPreset=p;
@@ -1064,7 +1176,7 @@ function payoutAt(rows,S){
   return loss;
 }
 function modifiedMaxPain(rows,spot){
-  /* Sigma formula (Opstra's exact weighting is unpublished): OI weighted
+  /* Sigma formula: OI weighted
      toward spot, w=1/(1+|K-spot|/(2% of spot)), then least weighted payout. */
   var best=null,bestLoss=Infinity,scale=Math.max(spot*0.02,1);
   rows.forEach(function(r){var loss=0;
@@ -1365,8 +1477,8 @@ function drawOIBarsOnPayoff(c,X,lo,hi,Tp,ph){
 }
 function loadChain(cb){
   if(CHAIN){cb&&cb();return;}
-  fetch("chain.json?t="+Date.now()).then(function(r){return r.json();})
-    .then(function(j){CHAIN=j.chains||{};CHAIN_PREV=j.prevDate||null;renderChain();drawOIChart();if(!document.getElementById('tab-builder').hidden)drawBuilder(false);cb&&cb();})
+  var _x=EXP;fetchJSON("chain"+EXP+".json")
+    .then(function(j){if(_x!==EXP)return;CHAIN=j.chains||{};CHAIN_PREV=j.prevDate||null;renderChain();drawOIChart();if(!document.getElementById('tab-builder').hidden)drawBuilder(false);cb&&cb();})
     .catch(function(){renderChainFallback();});
 }
 function renderChain(){
@@ -1471,7 +1583,7 @@ function renderLegs(){
     return '<div class="leg-item" style="'+(i===bSel?"background:#eef7f8;border-radius:8px;":"")+(l.closed?"opacity:.55;":"")+'">'+
     '<input type="checkbox" data-on="'+i+'"'+(l.on?" checked":"")+">"+
     '<span class="bs-pill '+(l.side==="BUY"?"bs-b":"bs-s")+'">'+(l.side==="BUY"?"B":"S")+"</span>"+
-    '<span data-select="'+i+'" style="cursor:pointer" title="Select leg">'+label+"</span>"+(l.typ!=="FUT"&&r?liqBadge(r.sym,l.strike,l.typ):"")+
+    '<span data-select="'+i+'" style="cursor:pointer" title="Select leg">'+label+"</span>"+(l.typ!=="FUT"&&r?liqBadge(r.sym,l.strike,l.typ)+(CHAIN&&!chainOpt(l.strike,l.typ)?' <span title="This strike is not in the live chain. Check it exists before trading it." style="background:#fdecea;color:#c0392b;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">⚠ no live quote</span>':""):"")+
     '<span class="icons"><button type="button" data-edit="'+i+'" title="Edit Position">✎</button>'+
     '<button type="button" data-open="'+i+'" title="'+(l.closed?"Position Closed":"Position Open")+'" style="color:'+(l.closed?"#94a3b8":"#1d9d57")+'">●</button>'+
     '<button type="button" data-flip="'+i+'" title="Flip Position">⇄</button></span></div>';}).join("");
@@ -1486,7 +1598,7 @@ function renderLegs(){
     var l=bLegs[+this.getAttribute("data-open")];l.closed=!l.closed;renderLegs();drawBuilder();});});
   document.querySelectorAll("[data-edit]").forEach(function(el){el.addEventListener("click",function(){
     openEdit(+this.getAttribute("data-edit"));});});
-  /* Position IV + strike slider only for selected leg (Opstra behaviour) */
+  /* Position IV + strike slider only for selected leg  */
   var posRow=document.getElementById("b-posiv-row"),slBox=document.getElementById("b-strike-sliders");
   if(bSel>=0&&bLegs[bSel]&&bLegs[bSel].typ!=="FUT"){
     var l=bLegs[bSel],step=strikeStep();
@@ -1499,7 +1611,7 @@ function renderLegs(){
       '<input type="range" id="s-strike" min="'+(l.strike-step*30)+'" max="'+(l.strike+step*30)+'" step="'+step+'" value="'+l.strike+'" style="accent-color:#1d9d57">'+
       "<output>"+l.strike.toLocaleString("en-IN")+"</output></div>";
     document.getElementById("s-strike").addEventListener("input",function(){
-      var leg=bLegs[bSel];leg.strike=+this.value;leg.prem=premForSide(leg.strike,leg.typ,leg.side);leg.ivOverride=null;
+      var leg=bLegs[bSel];leg.strike=snapStrike(+this.value);leg.prem=premForSide(leg.strike,leg.typ,leg.side);leg.ivOverride=null;
       this.nextElementSibling.textContent=leg.strike.toLocaleString("en-IN");drawBuilder(false);});
     document.getElementById("s-strike").addEventListener("change",function(){renderLegs();drawBuilder();});
   }else{posRow.innerHTML="";slBox.innerHTML="";}
@@ -1519,7 +1631,7 @@ function drawBuilder(rerenderLegs){
   var r=bRow();if(!r)return;
   syncChipsOnly();
   var spot=scenSpot(),baseSpot=r.spot;
-  var sigMove0=baseSpot*(r.atm_iv/100)*Math.sqrt(Math.max(r.dte,1)/365);
+  var sigMove0=baseSpot*(r.atm_iv/100)*Math.sqrt(bT(r));
   var range=Math.max(sigMove0*3.4,baseSpot*0.04);
   var lo=bZoom?bZoom[0]:baseSpot-range,hi=bZoom?bZoom[1]:baseSpot+range,N=220,xs=[],ys=[],yt=[];
   if(!bLegs.some(function(l){return l.on&&!l.closed;})){
@@ -1542,7 +1654,7 @@ function drawBuilder(rerenderLegs){
   var L=76,R=14,Tp=26,B=40,pw=W-L-R,ph=H-Tp-B;
   function X(s){return L+(s-lo)/(hi-lo)*pw;} function Y(v){return Tp+(ymax-v)/(ymax-ymin)*ph;}
   /* SD bands */
-  var sigMove=baseSpot*(r.atm_iv/100)*Math.sqrt(Math.max(r.dte,1)/365);
+  var sigMove=baseSpot*(r.atm_iv/100)*Math.sqrt(bT(r));
   var bands=[[-3,-2],[-2,-1],[-1,0],[0,1],[1,2],[2,3]];
   bands.forEach(function(b,i){
     c.fillStyle=i%2?"rgba(29,157,87,.10)":"rgba(0,151,167,.04)";
@@ -1664,11 +1776,14 @@ function syncChipsOnly(){
 }
 function renderStats(xs,ys){
   var r=bRow();
-  var bes=[],wideYs=[];
-  for(var wi=0;wi<=600;wi++){var wS=r.spot*(0.4+1.6*wi/600);wideYs.push(payoffAt(wS,true));
-    if(wi>0){var pS=r.spot*(0.4+1.6*(wi-1)/600),pY=wideYs[wi-1],cY=wideYs[wi];
-      if((pY<0)!==(cY<0)&&cY!==pY)bes.push(pS+(wS-pS)*(0-pY)/(cY-pY));}}
-  var T=Math.max(r.dte,1)/365,sig=r.atm_iv/100,pop=0,tot=0;
+  var bes=[],wideYs=[],gx=[];
+  for(var wi=0;wi<=600;wi++)gx.push(r.spot*(0.4+1.6*wi/600));
+  bLegs.forEach(function(l){if(l.on&&!l.closed&&l.typ!=="FUT")gx.push(l.strike);});
+  gx.sort(function(a,b){return a-b;});
+  gx.forEach(function(wS,wi){wideYs.push(payoffAt(wS,true));
+    if(wi>0){var pS=gx[wi-1],pY=wideYs[wi-1],cY=wideYs[wi];
+      if((pY<0)!==(cY<0)&&cY!==pY)bes.push(pS+(wS-pS)*(0-pY)/(cY-pY));}});
+  var T=bT(r),sig=r.atm_iv/100,pop=0,tot=0;
   for(var i=0;i<=400;i++){var z=-4+8*i/400;
     var S=r.spot*Math.exp(-0.5*sig*sig*T+sig*Math.sqrt(T)*z);
     var w=Math.exp(-z*z/2);tot+=w;if(payoffAt(S,true)>0)pop+=w;}
@@ -1680,10 +1795,11 @@ function renderStats(xs,ys){
   var maxP=Math.max.apply(null,wideYs),maxL=Math.min.apply(null,wideYs);
   var undefP=slopeHi>0.01||slopeLo<-0.01, undefL=slopeHi<-0.01||slopeLo>0.01;
   var netCredit=bLegs.reduce(function(a,l){return l.on&&!l.closed&&l.typ!=="FUT"?a+(l.side==="SELL"?1:-1)*l.prem*r.lot*l.lots:a;},0);
-  var margin=0;
+  var margin=0,marginKnown=true,shortLots=0;
   bLegs.forEach(function(l){if(!l.on||l.closed)return;
     if(l.typ==="FUT"){margin+=0.113*l.prem*r.lot*l.lots;return;}
     if(l.side==="BUY"){margin+=l.prem*r.lot*l.lots;return;}
+    shortLots+=l.lots;
     var pts=[];
     for(var n=1;n<=3;n++){var s2=r.sigmas[n]&&r.sigmas[n][l.typ];
       if(s2&&!s2.none&&s2.strike&&s2.margin)pts.push([s2.strike,s2.margin]);}
@@ -1699,7 +1815,7 @@ function renderStats(xs,ys){
       /* ITM premium is mostly intrinsic: SPAN never exceeds ~2x ATM margin */
       est=Math.min(est,pts.reduce(function(a,x){return Math.max(a,x[1]);},0)*1.6);
     }
-    margin+=(est||l.prem*r.lot)*l.lots;});
+    if(!est)marginKnown=false;margin+=(est||0)*l.lots;});
   /* hedge benefit: Calculator total_margin is combined SPAN+exposure, less than sum of leg margins.
      Apply same ratio when Builder has both a sold CE and sold PE (strangle/straddle). */
   var sellCE=bLegs.some(function(l){return l.on&&!l.closed&&l.side==="SELL"&&l.typ==="CE";});
@@ -1712,17 +1828,25 @@ function renderStats(xs,ys){
     if(ratios.length){var hf=ratios.reduce(function(a,x){return a+x;},0)/ratios.length;
       hf=Math.min(Math.max(hf,0.4),1);margin*=hf;}
   }
-  function amt(v){return "₹ "+(v>=0?"+":"-")+Math.abs(Math.round(v)).toLocaleString("en-IN");}
-  function pct(v){return margin>0?" ("+(v/margin*100).toFixed(2)+"%)":"";}
+  /* defined-risk positions: SPAN cannot exceed the worst case, so margin = worst case + exposure on the sold lots */
+  var exps=[1,2,3].map(function(n){var g=r.sigmas[n];return g&&g.exposure&&g.CE.margin&&g.PE.margin?g.exposure/2:0;}).filter(Boolean),hedged=false;
+  if(!undefL&&shortLots&&exps.length){var hm=Math.abs(Math.min(maxL,0))+Math.max(netCredit,0)+exps[0]*shortLots;if(hm<margin){margin=hm;hedged=true;}}
+  var sv=0,bv=0,od=0;bLegs.forEach(function(l){if(!l.on||l.closed||l.typ==="FUT")return;var v=l.prem*r.lot*l.lots;od+=2;if(l.side==="SELL"){sv+=v;}else{bv+=v;}});
+  var chg=anyOn?fees(sv+bv,sv+bv,od,r.sym):0; /* enter and exit at similar prices */
+  var g10=Math.min(payoffAt(r.spot*1.1,true),payoffAt(r.spot*0.9,true));
+  function amt(v){v=Math.round(v)||0;return "₹ "+(v>=0?"+":"-")+Math.abs(Math.round(v)).toLocaleString("en-IN");}
+  function pct(v){return margin>0&&marginKnown?" ("+(v/margin*100).toFixed(2)+"%)":"";}
   var rr=(!undefP&&!undefL&&maxP>0&&maxL<0)?"1:"+(Math.abs(maxL)/maxP).toFixed(2):"NA";
   var rows=[["Prob. of Profit (expiry, lognormal)",anyOn?pop.toFixed(2)+"%":"NA%"],
     ["Max. Profit",undefP?"₹ Undefined":amt(maxP)+pct(maxP)],
     ["Max. Loss",undefL?"₹ Undefined":amt(maxL)+pct(maxL)],
     ["Max. RR Ratio",rr],
-    ["Breakevens (expiry)",bes.length?bes.map(function(b){return b.toFixed(1);}).join("-"):"—"],
+    ["Breakevens (expiry)",bes.length?bes.map(function(b){return b.toFixed(1);}).join(" / "):"—"],
     ["Total PNL",amt(payoffAt(scenSpot(),false))],
     [netCredit>=0?"Net Credit":"Net Debit",amt(Math.abs(netCredit))],
-    ["Estimated Margin/Premium",amt(margin)]];
+    ["Charges, in and out (est.)",anyOn?"₹ "+Math.round(chg).toLocaleString("en-IN"):"—"],
+    ["If it gaps 10% (expiry value)",anyOn?amt(g10):"—"],
+    [hedged?"Estimated margin (hedged)":"Estimated margin",!anyOn?"—":marginKnown?"₹ "+Math.round(margin).toLocaleString("en-IN")+' <small style="font-weight:400;color:#71808f">confirm in broker basket</small>':"not available"]];
   document.getElementById("b-stats").innerHTML=rows.map(function(x){
     return "<div><span>"+x[0]+"</span><b>"+x[1]+"</b></div>";}).join("");
 }
@@ -1740,9 +1864,9 @@ function renderGreeks(){
     var d=g.delta*dir,t=g.theta*dir,gm=g.gamma*dir,v=g.vega*dir;
     tot.delta+=d;tot.theta+=t;tot.gamma+=gm;tot.vega+=v;
     h+="<tr><td>"+(l.side==="BUY"?"+":"−")+l.lots+"x "+l.strike.toLocaleString("en-IN")+l.typ+"</td><td>"+
-      (legIV(l)*100).toFixed(2)+"</td><td>"+d.toFixed(2)+"</td><td>"+t.toFixed(2)+"</td><td>"+
-      gm.toFixed(4)+"</td><td>"+v.toFixed(2)+"</td></tr>";});
-  var pd=dec?100:1;
+      (legIV(l)*100).toFixed(2)+"</td><td>"+(d/(dec?r.lot:1)).toFixed(dec?4:2)+"</td><td>"+(t/(dec?r.lot:1)).toFixed(2)+"</td><td>"+
+      (gm/(dec?r.lot:1)).toFixed(4)+"</td><td>"+(v/(dec?r.lot:1)).toFixed(2)+"</td></tr>";});
+  var pd=dec?r.lot:1;
   h+="<tr><td><b>Positional Greeks</b></td><td></td><td><b>"+(tot.delta/pd).toFixed(dec?4:2)+"</b></td><td><b>"+
     (tot.theta/pd).toFixed(2)+"</b></td><td><b>"+(tot.gamma/pd).toFixed(4)+"</b></td><td><b>"+(tot.vega/pd).toFixed(2)+"</b></td></tr></tbody>";
   document.getElementById("b-greeks-table").innerHTML=h;
@@ -1874,7 +1998,7 @@ function initBuilder(){
     var i=document.getElementById("f-lots");i.value=(+i.value||1)+1;});
   document.getElementById("f-add").addEventListener("click",function(){
     var seg=document.getElementById("f-segment").value;
-    var lots=Math.min(100,+document.getElementById("f-lots").value||1);
+    var lots=Math.max(1,Math.min(100,Math.round(+document.getElementById("f-lots").value)||1));
     if(seg==="Futures"){
       bLegs.push({side:bForm.side,typ:"FUT",strike:bSpot(),prem:bSpot(),lots:lots,on:true});
       document.getElementById("b-banner").hidden=true;renderLegs();drawBuilder();return;}
@@ -1961,7 +2085,7 @@ function initBuilder(){
   function renderSaved(){
     var all=[];try{all=JSON.parse(localStorage.getItem("sigma-builder-saved")||"[]");}catch(e){}
     document.getElementById("b-saved-list").innerHTML=(all.length?'<span style="align-self:center;color:#5b6b7c;font-size:13px;font-weight:600">Saved:</span>':"")+all.map(function(x,i){
-      return '<span style="display:inline-flex;gap:2px"><button type="button" class="reset-btn" data-saved="'+i+'" title="Load saved strategy">'+x.name+'</button><button type="button" class="reset-btn" data-del="'+i+'" title="Delete saved strategy" style="padding:0 7px;color:#b91c1c">×</button></span>';}).join("");
+      return '<span style="display:inline-flex;gap:2px"><button type="button" class="reset-btn" data-saved="'+i+'" title="Load saved strategy">'+esc(x.name)+'</button><button type="button" class="reset-btn" data-del="'+i+'" title="Delete saved strategy" style="padding:0 7px;color:#b91c1c">×</button></span>';}).join("");
     document.querySelectorAll("[data-del]").forEach(function(el){
       el.addEventListener("click",function(){
         var a=[];try{a=JSON.parse(localStorage.getItem("sigma-builder-saved")||"[]");}catch(e){}
@@ -2008,6 +2132,7 @@ function initBuilder(){
   /* start empty — no pre-built position (user, 18 Dec) */
   bLegs=[];bSel=-1;renderLegs();drawBuilder();
 }
+document.querySelectorAll("[data-exp]").forEach(function(b){b.addEventListener("click",function(){setExpiry(b.getAttribute("data-exp"));});});
 loadData(); loadTrades();
 </script>
 <script>
@@ -2021,9 +2146,9 @@ loadData(); loadTrades();
 
   function unlock(){
     document.body.classList.remove("locked");
-    var gate = document.getElementById("gate");
-    if (gate && gate.parentNode) gate.parentNode.removeChild(gate);
+    try { sessionStorage.setItem(KEY, "1"); } catch(e){}
   }
+  window.sigmaLock = function(){ if(!document.body.classList.contains("locked")){document.body.classList.add("locked"); pw.value=""; pw.focus();} };
   function fail(msg){
     err.textContent = msg;
     err.classList.add("show");
@@ -2035,10 +2160,10 @@ loadData(); loadTrades();
   }
 
   try {
-    if (window.sessionStorage && sessionStorage.getItem(KEY) === "1"){ unlock(); return; }
+    if (window.sessionStorage && sessionStorage.getItem(KEY) === "1") unlock(); /* encrypted data re-locks the page if the key is missing */
   } catch(e){ /* storage unavailable: ask every time */ }
 
-  pw.focus();
+  if (document.body.classList.contains("locked")) pw.focus();
   form.addEventListener("submit", function(ev){
     ev.preventDefault();
     err.classList.remove("show");
@@ -2048,24 +2173,21 @@ loadData(); loadTrades();
     }
     btn.disabled = true;
     btn.textContent = "Checking…";
-    crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw.value)).then(function(buf){
-      var bytes = new Uint8Array(buf), hex = "";
-      for (var i = 0; i < bytes.length; i++){
-        hex += ("0" + bytes[i].toString(16)).slice(-2);
-      }
-      btn.disabled = false;
-      btn.textContent = "Unlock";
-      if (hex === HASH){
-        try { sessionStorage.setItem(KEY, "1"); } catch(e){}
-        unlock();
-      } else {
-        fail("Incorrect password. Try again.");
-      }
-    }, function(){
-      btn.disabled = false;
-      btn.textContent = "Unlock";
-      fail("Couldn't verify the password. Please try again.");
-    });
+    var typed = pw.value;
+    function done(){ btn.disabled = false; btn.textContent = "Unlock"; }
+    rawJSON("data.json").then(function(j){
+      if (j.sigmaEnc) /* encrypted: the password is right only if it opens the data */
+        return deriveBits(typed, j).then(function(bits){
+          return openWith(bits, j).then(function(){
+            try { sessionStorage.setItem("sigma-key", JSON.stringify({salt:j.salt, k:btoa(String.fromCharCode.apply(null, new Uint8Array(bits)))})); } catch(e){}
+            return true; }, function(){ return false; }); });
+      return crypto.subtle.digest("SHA-256", new TextEncoder().encode(typed)).then(function(buf){ /* data is public: this only hides the page */
+        return Array.prototype.map.call(new Uint8Array(buf), function(b){ return ("0" + b.toString(16)).slice(-2); }).join("") === HASH; });
+    }).then(function(good){
+      done();
+      if (!good){ fail("Incorrect password. Try again."); return; }
+      unlock(); loadData(); loadTrades(); if (window.sigmaDeployRefresh) sigmaDeployRefresh();
+    }, function(){ done(); fail("Couldn't reach the data to check the password. Try again."); });
   });
 })();
 </script>
@@ -2098,7 +2220,7 @@ loadData(); loadTrades();
       if (typeof s.cap === "string" && /^\d+(\.\d+)?$/.test(s.cap)){
         document.getElementById("cap").value = s.cap;
       }
-      if (s.sort === "1" || s.sort === "2" || s.sort === "3"){
+      if (s.sort === "1" || s.sort === "2" || s.sort === "3" || s.sort === "day" || s.sort === "score"){
         var sortSel = document.getElementById("sortsel");
         sortSel.value = s.sort;
         sortSel.dispatchEvent(new Event("change", {bubbles:true}));
@@ -2224,17 +2346,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
 <script id="sigma-ux2-js">
 (function(){
   var asof=document.getElementById('asof');
-  function fresh(){
-    if(!asof||document.getElementById('ux-fresh'))return;
-    var m=asof.textContent.match(/(\d{1,2}):(\d{2})\s*(am|pm)/i);if(!m)return;
-    var h=+m[1]%12+(m[3].toLowerCase()==='pm'?12:0),now=new Date();
-    var age=(now.getHours()*60+now.getMinutes())-(h*60+ +m[2]);
-    var pill=document.createElement('span');pill.id='ux-fresh';
-    if(age<0||age>720){pill.textContent='last close';pill.className='amber'}
-    else{pill.textContent=age<=1?'just updated':age+' min old';pill.className=age>20?'red':age>12?'amber':'';if(age>20)asof.textContent=asof.textContent.replace('(live)','(last close)');}
-    asof.appendChild(pill);
-  }
-  var _ft=setInterval(function(){fresh();if(document.getElementById('ux-fresh'))clearInterval(_ft);},1000);setTimeout(function(){clearInterval(_ft);},30000);
+  /* freshness is painted by paintFreshness() */
   var pins=[];try{pins=JSON.parse(localStorage.getItem('sigma-pins')||'[]')}catch(e){}
   function save(){try{localStorage.setItem('sigma-pins',JSON.stringify(pins))}catch(e){}}
   function reorder(){
@@ -2296,11 +2408,11 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
   function normItem(d){
     if(!d||typeof d!=='object')return null;
     var legs=Array.isArray(d.legs)?d.legs.filter(function(l){return l&&l.typ;}).map(function(l){
-      return {side:l.side||'SELL',typ:l.typ,strike:l.strike,prem:(l.prem!=null?l.prem:(l.price!=null?l.price:0)),
-        lots:l.lots||1,exitPrem:(l.exitPrem!=null?l.exitPrem:null)};}):[];
+      return {side:l.side==='BUY'?'BUY':'SELL',typ:['CE','PE','FUT'].indexOf(l.typ)>=0?l.typ:'CE',strike:+l.strike||0,
+        prem:+(l.prem!=null?l.prem:(l.price!=null?l.price:0))||0,lots:+l.lots||1,exitPrem:(l.exitPrem!=null?(+l.exitPrem||0):null)};}):[];
     if(!legs.length)return null;
-    return {id:d.id||('legacy-'+(d.sym||'')+'-'+legs.map(function(l){return l.strike+l.typ+l.side;}).join('-')),
-      name:d.name||d.sym||'Strategy',sym:d.sym||'',lot:d.lot||1,expiry:d.expiry||'',
+    return {id:String(d.id||('legacy-'+(d.sym||'')+'-'+legs.map(function(l){return l.strike+l.typ+l.side;}).join('-'))).replace(/[^\w.-]/g,'_'),
+      name:d.name||d.sym||'Strategy',sym:d.sym||'',lot:+d.lot||1,expiry:d.expiry||'',
       deployedAt:d.deployedAt||'earlier (recovered)',status:d.status||'open',
       portfolio:['Paper','Real','Custom'].indexOf(d.portfolio)>=0?d.portfolio:'Paper',
       archived:!!d.archived,updatedAt:d.updatedAt||0,
@@ -2397,7 +2509,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     saveBtn.addEventListener('click',function(ev){ev.stopImmediatePropagation();ev.preventDefault();deploy();},true);
     if(saveBtn.parentNode)saveBtn.parentNode.insertBefore(badge,saveBtn.nextSibling);
     var pfSel=document.createElement('select');pfSel.id='dep-portfolio';
-    pfSel.title='Portfolio for the next deployed strategy (Opstra-style)';
+    pfSel.title='Portfolio for the next deployed strategy ';
     pfSel.style.cssText='margin-left:8px;padding:9px;border-radius:999px;border:1px solid #b9c6d2;font-weight:700;color:#16324a;background:#fff';
     pfSel.innerHTML='<option>Paper</option><option>Real</option><option>Custom</option>';
     if(saveBtn.parentNode)saveBtn.parentNode.insertBefore(pfSel,badge);
@@ -2440,30 +2552,37 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
       legs:active.map(function(l){return {side:l.side,typ:l.typ,strike:l.strike,prem:l.prem,lots:l.lots,exitPrem:null};})};
     state.items.push(item);
     var ok=persist(true);
-    render(lastChain);
+    render(lastChain);refresh();
     toast(ok?('💾 Saved to '+item.portfolio+': "'+item.name+'" — '+state.items.length+' deployed strateg'+(state.items.length===1?'y':'ies')+' in this browser')
             :('⚠ "'+item.name+'" deployed but storage save FAILED — see alert'));
     panel.scrollIntoView({behavior:'smooth'});
   }
   function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function fmt(n){return (n>=0?'+₹':'−₹')+Math.abs(Math.round(n)).toLocaleString('en-IN');}
-  function chainRow(sym,strike){
-    var c=lastChain&&lastChain[sym];
+  var nextChain=null,farChains=[];
+  function chainFor(d){var a=lastChain&&lastChain[d.sym];
+    if(a&&(!d.expiry||a.expiry===d.expiry))return a;
+    for(var i=0;i<farChains.length;i++){var b=farChains[i]&&farChains[i][d.sym];if(b&&b.expiry===d.expiry)return b;}
+    var b=nextChain&&nextChain[d.sym];return b&&b.expiry===d.expiry?b:null;}
+  function chainRow(d,strike){
+    var c=chainFor(d);
     if(!c||!Array.isArray(c.rows))return null;
     return c.rows.find(function(x){return x.k===strike;})||null;
   }
   function curPrem(d,l){
     if(l.exitPrem!=null)return l.exitPrem;
-    var c=lastChain&&lastChain[d.sym];
-    if(!c)return null;
+    var c=chainFor(d);if(!c)return null; /* same strike in another expiry is a different contract */
     if(l.typ==='FUT')return c.spot>0?c.spot:null;
-    var row=chainRow(d.sym,l.strike);
+    var row=chainRow(d,l.strike);
     if(!row)return null;
     var o=l.typ==='CE'?row.ce:row.pe;
     if(!o)return null;
     var ep=(typeof execPrem==='function')?execPrem(o,l.side==='SELL'?'BUY':'SELL'):null;
     return ep>0?ep:null;
   }
+  function hasExpired(d){ /* contract is gone once the day is past, or the chain shows a later expiry */
+    var c=lastChain&&lastChain[d.sym],today=new Date(Date.now()+330*60000).toISOString().slice(0,10);
+    return !!(d.status==='open'&&d.expiry&&(d.expiry<today||(c&&c.expiry&&c.expiry>d.expiry)));}
   function render(chain){
     if(chain!==undefined)lastChain=chain;
     var a=state.items,list=document.getElementById('dep-list'),
@@ -2500,13 +2619,15 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     }
     var grand=0;
     list.innerHTML=shown.map(function(d,i){
-      var pnl=0,known=true;
+      var pnl=0,known=true,dead=hasExpired(d),sv=0,bv=0,nOrd=0;
       var legsHtml=d.legs.map(function(l){
         var cur=curPrem(d,l);
         if(cur===null){known=false;cur=l.prem;}
         var lp=(l.typ==='FUT'?(l.side==='BUY'?1:-1)*(cur-l.prem):(l.side==='SELL'?1:-1)*(l.prem-cur))*d.lot*l.lots;
         pnl+=lp;
-        var note='',row=chainRow(d.sym,l.strike),o=row?(l.typ==='CE'?row.ce:row.pe):null;
+        if(l.typ!=='FUT'){var q=d.lot*l.lots,out=/^expiry/.test(d.closedAt||'')?0:cur;nOrd+=out?2:1;
+          sv+=(l.side==='SELL'?l.prem:out)*q;bv+=(l.side==='SELL'?out:l.prem)*q;}
+        var note='',row=dead?null:chainRow(d,l.strike),o=row?(l.typ==='CE'?row.ce:row.pe):null;
         if(o&&l.typ!=='FUT'&&d.status==='open'){
           if(!o.vol)note=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Illiquid · vol 0'+(o.bid>0?' · bid ₹'+o.bid:'')+' · marked at '+(l.side==='SELL'?'ask':'bid')+'</span>';
           else if(o.spread_pct!=null&&o.spread_pct>25)note=' <span style="background:#fef3c7;color:#b45309;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700">🟠 Wide spread '+o.spread_pct+'% · marked at '+(l.side==='SELL'?'ask':'bid')+'</span>';
@@ -2516,20 +2637,19 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
           }
         }
         return '<div class="dep-leg">'+esc(l.side)+' '+l.lots+'x '+l.strike+esc(l.typ)+' @ ₹'+l.prem+
-          ' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b>'+note+'</div>';
+          (dead&&l.exitPrem==null?' → expired':' → now ₹'+cur+' · <b class="'+(lp>=0?'dep-pos':'dep-neg')+'">'+fmt(lp)+'</b>')+note+'</div>';
       }).join('');
-      if(d.status==='open'&&!d.archived)grand+=pnl;
-      var expired=d.expiry&&new Date(d.expiry)<new Date(new Date().toDateString());
+      var fee=nOrd?fees(sv,bv,nOrd,d.sym):0;pnl-=fee;
+      if(d.status==='open'&&!d.archived&&!dead)grand+=pnl;
       return '<div class="dep-card"><div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'+
         '<b>'+esc(d.name)+' <span style="background:#e8f4f8;color:#16324a;border-radius:999px;padding:1px 9px;font-size:11.5px">'+esc(d.portfolio)+'</span>'+
         (d.archived?' <span style="background:#eef1f4;color:#5b6b7c;border-radius:999px;padding:1px 9px;font-size:11.5px">Archived</span>':'')+
-        '</b><span class="dep-pnl '+(pnl>=0?'dep-pos':'dep-neg')+'">'+fmt(pnl)+
-        (d.status==='closed'?' (closed)':(expired?' (expired — still saved)':''))+'</span></div>'+
+        '</b><span class="dep-pnl '+(dead?'':pnl>=0?'dep-pos':'dep-neg')+'">'+(dead?'Expired · settle to book P&amp;L':fmt(pnl)+(d.status==='closed'?' (closed)':''))+'</span></div>'+
         '<div class="dep-leg">'+esc(d.sym)+' · Deployed '+esc(d.deployedAt)+' · expiry '+esc(d.expiry||'—')+' · lot '+d.lot+
-        (d.closedAt?' · closed '+esc(d.closedAt):'')+(known?'':' · some legs at entry (no live quote)')+'</div>'+
+        (d.closedAt?' · closed '+esc(d.closedAt):'')+(dead?'':' · after '+inr(fee)+' charges')+(known||dead?'':' · <b class="dep-neg">some legs have no live quote</b>')+'</div>'+
         legsHtml+
         '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">'+
-        (d.status==='open'?'<button type="button" class="reset-btn" data-dep-close="'+d.id+'">Close / Exit</button>':'')+
+        (d.status==='open'?'<button type="button" class="reset-btn" data-dep-close="'+d.id+'">'+(dead?'Settle at expiry price':'Close / Exit')+'</button>':'')+
         '<button type="button" class="reset-btn" data-dep-archive="'+d.id+'">'+(d.archived?'Unarchive':'Archive')+'</button>'+
         '<label style="font-size:12.5px;color:#41556b;font-weight:700">Move to <select data-dep-move="'+d.id+'" style="padding:5px;border-radius:7px;border:1px solid #b9c6d2;font-weight:700">'+
         ['Paper','Real','Custom'].map(function(f){return '<option'+(f===d.portfolio?' selected':'')+'>'+f+'</option>';}).join('')+
@@ -2548,6 +2668,12 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
     list.querySelectorAll('[data-dep-close]').forEach(function(b){b.onclick=function(){
       var d=byId(b.getAttribute('data-dep-close'));
       if(!d)return;
+      if(hasExpired(d)){
+        var px=prompt('"'+d.name+'" expired on '+d.expiry+'. Enter the final settlement price of '+d.sym+' for that day:','');
+        if(px===null)return;px=+px;if(!(px>0)){alert('Enter a price above 0.');return;}
+        d.legs.forEach(function(l){if(l.exitPrem==null)l.exitPrem=l.typ==='FUT'?px:Math.max(0,l.typ==='CE'?px-l.strike:l.strike-px);});
+        d.status='closed';d.closedAt='expiry '+d.expiry+' @ '+px;d.updatedAt=Date.now();
+        persist(true);render();toast('Settled "'+d.name+'" at '+px);return;}
       if(!confirm('Close / Exit "'+d.name+'" at current premiums? P&L freezes; it stays saved in '+d.portfolio+' until you Delete it.'))return;
       d.legs.forEach(function(l){var cur=curPrem(d,l);l.exitPrem=(cur===null?l.prem:cur);});
       d.status='closed';d.closedAt=new Date().toLocaleString('en-IN');d.updatedAt=Date.now();
@@ -2565,9 +2691,17 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
       persist(true);render();toast('Moved "'+d.name+'" to '+d.portfolio);};});
   }
   function refresh(){
-    fetch('chain.json?t='+Date.now()).then(function(r){return r.json();})
-      .then(function(j){render(j.chains||{});}).catch(function(){render();});
+    if(!state.items.some(function(d){return d.status==='open';})){render();return;} /* nothing to mark: skip the download */
+    fetchJSON('chain.json').then(function(j){
+      var c=j.chains||{};
+      if(typeof CHAIN!=='undefined'&&CHAIN&&bInit&&EXP===''){CHAIN=c;CHAIN_PREV=j.prevDate||null;
+        if(!document.getElementById('tab-builder').hidden){renderChain();drawBuilder(false);}}
+      render(c);
+      if(state.items.some(function(d){return d.status==='open'&&c[d.sym]&&d.expiry>c[d.sym].expiry;}))
+        farChains=[];['chain_next.json','chain_e3.json','chain_e4.json'].forEach(function(f){fetchJSON(f).then(function(n){farChains.push(n.chains||{});nextChain=farChains[0];render();}).catch(function(){});});
+    }).catch(function(){render();});
   }
+  window.sigmaDeployRefresh=refresh;
   document.getElementById('dep-refresh').onclick=refresh;
   document.getElementById('dep-export').onclick=function(){
     var blob=new Blob([JSON.stringify({app:'sigma-deployed-backup',exportedAt:new Date().toISOString(),
