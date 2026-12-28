@@ -2,8 +2,8 @@
  "strategy": "Premium Harvest (Cycle 1: 2\u03c3)",
  "capital": 1000000,
  "cycle": 1,
- "cycleStatus": "Continuous screening (user-approved 17 Dec): 1 open position(s); last entry CUMMINSIND 28 Dec 09:34 IST.",
- "updated": "2026-12-28 09:34 IST",
+ "cycleStatus": "Continuous screening (user-approved 17 Dec): 2 open position(s); last entry POLICYBZR 28 Dec 09:44 IST.",
+ "updated": "2026-12-28 09:44 IST",
  "positions": [
   {
    "sym": "ICICIGI",
@@ -89,6 +89,31 @@
    "iv_rv": 1.89,
    "score": 73,
    "stressPerLot": 9410
+  },
+  {
+   "sym": "POLICYBZR",
+   "cycle": 1,
+   "status": "open",
+   "entryDate": "2026-12-28",
+   "entryTime": "09:44 IST",
+   "expiry": "2026-12-29",
+   "spot": 1233.7,
+   "entrySpot": 1233.7,
+   "lot": 350,
+   "lots": 1,
+   "ceStrike": 1340.0,
+   "peStrike": 1140.0,
+   "cePrem": 1.7,
+   "pePrem": 1.3,
+   "curCEPrem": 1.7,
+   "curPEPrem": 1.3,
+   "entryPrem": 3.0,
+   "margin": 132843,
+   "roc": 0.79,
+   "atm_iv": 60.4,
+   "iv_rv": 2.17,
+   "score": 91,
+   "stressPerLot": 12950
   }
  ],
  "benchmarks": [
