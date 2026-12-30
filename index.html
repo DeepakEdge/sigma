@@ -237,8 +237,7 @@
   </div>
   <div class="ctl">
     <label for="cap">Capital to deploy (₹)</label>
-    <input id="cap" type="number" value="2000000" min="0" step="50000" inputmode="numeric">
-    <span class="capfmt" id="capfmt"></span>
+    <input id="cap" type="text" value="20,00,000" inputmode="numeric" autocomplete="off">
     <span class="chips" id="chips">
       <button type="button" data-cap="500000">₹5L</button>
       <button type="button" data-cap="1000000">₹10L</button>
@@ -569,7 +568,8 @@ function expiryFmt(iso){
   var p = iso.split("-");
   return parseInt(p[2], 10) + " " + m[parseInt(p[1], 10) - 1] + " " + p[0];
 }
-function capital(){ return Math.max(0, +document.getElementById("cap").value || 0); }
+function capital(){ return Math.max(0, +String(document.getElementById("cap").value).replace(/[^0-9]/g,"") || 0); }
+function fmtCap(){ var el=document.getElementById("cap"); var d=String(el.value).replace(/[^0-9]/g,""); el.value = d ? (+d).toLocaleString("en-IN") : ""; }
 
 /* ---- money helpers: same formulas as backend/sigma_common.py ---- */
 var RATES0={brokerage_per_order:20,stt_sell:0.0015,txn_nse:0.0003553,txn_bse:0.000325,sebi:0.000001,stamp_buy:0.00003,gst:0.18};
@@ -754,7 +754,7 @@ function renderCards(rows, cap){
 
 function render(){
   var cap = capital();
-  document.getElementById("capfmt").textContent = "= " + inr(cap);
+  if(document.activeElement!==document.getElementById("cap")) fmtCap();
   var chips = document.querySelectorAll("#chips button");
   for (var i = 0; i < chips.length; i++){
     chips[i].classList.toggle("on", +chips[i].getAttribute("data-cap") === cap);
@@ -783,7 +783,8 @@ function setSort(n, toggle){
 }
 
 document.getElementById("q").addEventListener("input", render);
-document.getElementById("cap").addEventListener("input", render);
+document.getElementById("cap").addEventListener("input", function(){ var el=this, pos=el.selectionStart||0, digitsBefore=String(el.value.slice(0,pos)).replace(/[^0-9]/g,"").length; fmtCap(); var v=el.value, seen=0, np=v.length; for(var i=0;i<v.length;i++){ if(/[0-9]/.test(v[i])) seen++; if(seen===digitsBefore){np=i+1;break;} } try{el.setSelectionRange(np,np);}catch(e){} render(); });
+document.getElementById("cap").addEventListener("blur", function(){ fmtCap(); render(); });
 document.getElementById("eligible-btn").addEventListener("click", function(){
   eligibleOnly = !eligibleOnly;
   this.classList.toggle("on", eligibleOnly);
