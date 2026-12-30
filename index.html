@@ -3129,5 +3129,26 @@ td.stock{font-size:var(--f-body);font-weight:700;letter-spacing:-.01em}
   .kpi .v{overflow-wrap:anywhere}
 }
 </style>
+
+<!-- sigma-mobilescroll: 31 Dec 2026. Deepak: filter section pinned, stocks in small bottom window.
+     Root cause: .tabs sticky (sigma-ux2) + #tab-calc .bar sticky top:52px outranked the
+     mobile .bar{position:static} on specificity, so tabs+filters stayed fixed.
+     Mobile only: everything scrolls as one page; cards get full screen. -->
+<style id="sigma-mobilescroll">
+@media (max-width:760px){
+  .banner,.tabs,#tab-calc .bar,.bar,#sigma-hero{position:static!important;top:auto!important}
+  thead th,td.stock,th.stock{position:static!important}
+  .wrap{display:none!important;max-height:none!important;overflow:visible!important}
+  .cards{display:block;max-height:none!important;overflow:visible!important;height:auto!important}
+  /* Compact filter section so it eats less screen before scrolling */
+  .tabs{padding:8px 16px 0}
+  #sigma-hero{margin:16px 16px 0;padding:16px}
+  #tab-calc .bar{margin:16px 16px 0;padding:16px;gap:8px}
+  .ctl label{margin-bottom:8px}
+  .ctl input,.ctl select{min-height:44px;padding:8px 16px}
+  .chips{margin-top:8px}
+  .legend,.count{line-height:1.4}
+}
+</style>
 </body>
 </html>
