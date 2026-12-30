@@ -2325,7 +2325,6 @@ tbody tr:hover{filter:brightness(.985)}
   addEventListener('scroll',function(){topBtn.classList.toggle('show',scrollY>600)},{passive:true});
   topBtn.onclick=function(){scrollTo({top:0,behavior:'smooth'})};
   var q=document.getElementById('q');
-  if(q&&!q.placeholder.includes('/'))q.placeholder=q.placeholder+'  ( press / )';
   document.addEventListener('keydown',function(e){
     var tag=(e.target.tagName||'').toLowerCase();
     if(tag==='input'||tag==='textarea'||tag==='select'||e.metaKey||e.ctrlKey||e.altKey)return;
