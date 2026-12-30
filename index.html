@@ -228,7 +228,7 @@
   <button type="button" id="tabbtn-calc" class="on">Calculator</button>
   <button type="button" id="tabbtn-dummy">Sigma Book</button>
   <button type="button" id="tabbtn-builder">Builder</button>
-  <span class="seg" id="expseg" style="margin:0 12px 0 auto;align-self:center"><button type="button" data-exp="" class="on">Current expiry</button><button type="button" data-exp="_next">Next expiry</button><button type="button" data-exp="_e3">3rd expiry</button><button type="button" data-exp="_e4">4th expiry</button></span>
+  <span class="seg" id="expseg" style="margin:0 12px 0 auto;align-self:center"><button type="button" data-exp="" class="on">Current expiry</button><button type="button" data-exp="_next">Next expiry</button></span>
 </div>
 <div id="tab-calc">
 <div class="bar">
@@ -274,6 +274,15 @@
   <div class="ctl">
     <label>Sigma Book filter</label>
     <span class="seg"><button type="button" id="eligible-btn">Eligible only</button></span>
+  </div>
+  <div class="ctl">
+    <label>Index filter</label>
+    <span class="seg" id="idxseg">
+      <button type="button" data-idx="" class="on">All</button>
+      <button type="button" data-idx="n50">Nifty 50</button>
+      <button type="button" data-idx="n100">Nifty 100</button>
+      <button type="button" data-idx="nmid150">Midcap 150</button>
+    </span>
   </div>
   <div class="legend">Strike liquidity (volume / OI):
     <span class="dot liq">●</span> liquid&nbsp;
@@ -643,6 +652,7 @@ function totalCell(s, n, cap, r){
 function sigmasShown(){ return view === "all" ? [1, 2, 3] : [+view]; }
 
 var eligibleOnly = false;
+var idxFilter = ""; /* "" = All; else n50 / n100 / nmid150 (row.idx from merge) */
 function isEligible(r){return rejectReason(r)===null;}
 var eligibleROC = 0;
 function currentRows(){
@@ -650,7 +660,8 @@ function currentRows(){
   var clean = DATA.filter(function(r){var s=r.sigmas[2];return s.total_pct!=null&&s.CE.vol&&s.PE.vol&&!s.CE.stale&&!s.PE.stale;})
                   .map(function(r){return r.sigmas[2].total_pct;}).sort(function(a,b){return a-b;});
   eligibleROC = clean.length ? clean[Math.floor(clean.length*0.75)] : 0;
-  var rows = DATA.filter(function(r){ return r.sym.indexOf(q) !== -1 && (!eligibleOnly || isEligible(r)); });
+  var rows = DATA.filter(function(r){ return r.sym.indexOf(q) !== -1 && (!eligibleOnly || isEligible(r)) &&
+    (!idxFilter || (r.idx && r.idx.indexOf(idxFilter) !== -1)); });
   if (sortSigma){
     rows = rows.slice().sort(function(a, b){
       function val(r){var n=(sortSigma==="score"||sortSigma==="day")?2:sortSigma,s=r.sigmas[n];
@@ -753,6 +764,10 @@ function render(){
   for (var j = 0; j < segBtns.length; j++){
     segBtns[j].classList.toggle("on", segBtns[j].getAttribute("data-view") === view);
   }
+  var idxBtns = document.querySelectorAll("#idxseg button");
+  for (var k = 0; k < idxBtns.length; k++){
+    idxBtns[k].classList.toggle("on", idxBtns[k].getAttribute("data-idx") === idxFilter);
+  }
   var rows = currentRows();
   var P0=PAYLOAD||{},td=istNow().toISOString().slice(0,10),unk=[P0.banFor>=td?"":"ban list",P0.eventsChecked===td?"":"results dates"].filter(Boolean);
   var note=unk.length&&DATA.length?'<br><span class="ill">⚠ '+unk.join(" and ")+' not checked today</span>':"";
@@ -784,6 +799,13 @@ document.getElementById("eligible-btn").addEventListener("click", function(){
   this.classList.toggle("on", eligibleOnly);
   render();
 });
+var idxBtns0 = document.querySelectorAll("#idxseg button");
+for (var i2 = 0; i2 < idxBtns0.length; i2++){
+  idxBtns0[i2].addEventListener("click", function(){
+    idxFilter = this.getAttribute("data-idx");
+    render();
+  });
+}
 var chipBtns = document.querySelectorAll("#chips button");
 for (var i = 0; i < chipBtns.length; i++){
   chipBtns[i].addEventListener("click", function(){
@@ -2701,7 +2723,7 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
         if(!document.getElementById('tab-builder').hidden){renderChain();drawBuilder(false);}}
       render(c);
       if(state.items.some(function(d){return d.status==='open'&&c[d.sym]&&d.expiry>c[d.sym].expiry;}))
-        farChains=[];['chain_next.json','chain_e3.json','chain_e4.json'].forEach(function(f){fetchJSON(f).then(function(n){farChains.push(n.chains||{});nextChain=farChains[0];render();}).catch(function(){});});
+        farChains=[];['chain_next.json'].forEach(function(f){fetchJSON(f).then(function(n){farChains.push(n.chains||{});nextChain=farChains[0];render();}).catch(function(){});}); /* 3rd/4th expiry removed 30 Dec 2026 */
     }).catch(function(){render();});
   }
   window.sigmaDeployRefresh=refresh;
