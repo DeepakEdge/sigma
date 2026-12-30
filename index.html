@@ -210,34 +210,28 @@
 </div>
 
 <div class="banner">
-  <div class="banner-main">
-    <div style="font-size:26px;font-weight:800;letter-spacing:.02em;margin-bottom:4px"><svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true" style="vertical-align:-8px;margin-right:10px"><defs><linearGradient id="sg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f59e0b"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="11" fill="url(#sg)"/><path d="M34 13H17l9 11-9 11h17" fill="none" stroke="#0e2233" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Sigma</div>
-  </div>
+  <div class="brand">Sigma</div>
+  <nav class="tabs" role="tablist">
+    <button type="button" id="tabbtn-calc" class="on">Calculator</button>
+    <button type="button" id="tabbtn-dummy">Sigma Book</button>
+    <button type="button" id="tabbtn-builder">Builder</button>
+  </nav>
   <div class="refresh-box">
-    <div class="last-updated">Last updated: <b id="lastupd">—</b></div>
-    <button type="button" id="refresh-btn" aria-describedby="refresh-hint">
-      <span class="refresh-icon" aria-hidden="true">↻</span>
-      <span id="refresh-label">Refresh</span>
+    <span class="last-updated">Last updated <b id="lastupd">—</b></span>
+    <button type="button" id="refresh-btn" aria-describedby="refresh-hint" title="Loads the latest published data">
+      <span class="refresh-icon" aria-hidden="true">↻</span><span id="refresh-label">Refresh</span>
     </button>
-    <div class="refresh-hint" id="refresh-hint" role="status" aria-live="polite">Loads the latest published data</div>
+    <span class="refresh-hint" id="refresh-hint" role="status" aria-live="polite"></span>
   </div>
 </div>
 
-<div class="tabs" role="tablist">
-  <button type="button" id="tabbtn-calc" class="on">Calculator</button>
-  <button type="button" id="tabbtn-dummy">Sigma Book</button>
-  <button type="button" id="tabbtn-builder">Builder</button>
-  <span class="seg" id="expseg" style="margin:0 12px 0 auto;align-self:center"><button type="button" data-exp="" class="on">Current expiry</button><button type="button" data-exp="_next" title="Refreshes from 1 day before current expiry">Next expiry</button></span>
-</div>
 <div id="tab-calc">
 <div class="bar">
   <div class="ctl">
-    <label for="q">Filter stock</label>
-    <input id="q" type="search" placeholder="e.g. INDIGO" autocomplete="off">
+    <input id="q" type="search" placeholder="Search stock" aria-label="Filter stock" autocomplete="off">
   </div>
-  <div class="ctl">
-    <label for="cap">Capital to deploy (₹)</label>
-    <input id="cap" type="number" value="2000000" min="0" step="50000" inputmode="numeric">
+  <div class="ctl cap-ctl">
+    <span class="cap-prefix" aria-hidden="true">₹</span><input id="cap" type="number" value="2000000" min="0" step="50000" inputmode="numeric" aria-label="Capital to deploy in rupees" title="Capital to deploy">
     <span class="capfmt" id="capfmt"></span>
     <span class="chips" id="chips">
       <button type="button" data-cap="500000">₹5L</button>
@@ -246,8 +240,7 @@
       <button type="button" data-cap="5000000">₹50L</button>
     </span>
   </div>
-  <div class="ctl">
-    <label>Sigma view</label>
+  <div class="ctl" title="Sigma view — click 1σ/2σ/3σ to sort highest first">
     <span class="seg" id="seg">
       <button type="button" data-view="all">All</button>
       <button type="button" data-view="1">1σ</button>
@@ -256,12 +249,10 @@
     </span>
   </div>
   <div class="ctl">
-    <label>Sigma Book filter</label>
-    <span class="seg"><button type="button" id="eligible-btn">Eligible only</button></span>
+    <button type="button" id="eligible-btn" class="toggle-btn" title="Show only stocks passing every Sigma Book rule">Eligible only</button>
   </div>
   <div class="ctl">
-    <label for="idxsel">Index filter</label>
-    <select id="idxsel">
+    <select id="idxsel" aria-label="Index filter" title="Index filter">
       <option value="">All stocks</option>
       <option value="n50">Nifty 50</option>
       <option value="nnext50">Nifty Next 50</option>
@@ -283,11 +274,7 @@
       <option value="npsubank">Nifty PSU Bank</option>
     </select>
   </div>
-  <div class="legend">Strike liquidity (volume / OI):
-    <span class="dot liq">●</span> liquid&nbsp;
-    <span class="dot mid">●</span> thin&nbsp;
-    <span class="dot ill">●</span> illiquid / no trade
-  </div>
+  <span class="seg expseg" id="expseg"><button type="button" data-exp="" class="on">Current</button><button type="button" data-exp="_next" title="Next expiry — refreshes from 1 day before current expiry">Next</button></span>
   <div class="count" id="count"></div>
 </div>
 
@@ -299,7 +286,7 @@
   Per-leg Est. P&amp;L is for <b>1 lot</b> (lot size × premium; vol-0 or spread>25% legs priced at bid, so P&L may be below premium × lot), with the % of that leg's own margin in brackets.
   The Total column sizes lots so the combined CE+PE margin fits your capital, and shows what is left
   after brokerage, STT, exchange charges and GST if both legs expire worthless. The σ beside each strike is its real distance.
-  "10% gap" is the loss per lot if the stock opens 10% away from today's price.
+  Strike colour shows liquidity: <span class="liq">green</span> liquid, <span class="mid">amber</span> thin, <span class="ill">red</span> illiquid / no trade. "10% gap" is the loss per lot if the stock opens 10% away from today's price.
   Selling options carries theoretically unlimited risk on the CE leg; a small premium can turn into a large loss on a gap move. Stock options settle by delivery. For learning and personal use; not investment advice.
 </p>
 
@@ -678,15 +665,15 @@ function currentRows(){
 
 function renderTable(rows, cap){
   var ns = sigmasShown();
-  var h = '<thead><tr><th class="stock">F&amp;O Stock</th><th>Spot</th><th>ATM IV</th><th>Expiry</th>';
-  ns.forEach(function(n){ h += '<th colspan="5" class="s' + n + '">' + n + " Sigma</th>"; });
+  var h = '<thead><tr><th class="stock">Stock</th><th>Spot</th><th>IV</th><th>Expiry</th>';
+  ns.forEach(function(n){ h += '<th colspan="5" class="s' + n + '">' + n + "σ</th>"; });
   h += "</tr><tr><th class=\"stock\"></th><th></th><th></th><th></th>";
   ns.forEach(function(n){
     var arrow = sortSigma === n ? (sortDir === -1 ? " ↓" : " ↑") : " ↕";
-    h += '<th class="s' + n + '">PE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
-         '<th class="s' + n + '">CE Strike</th><th class="s' + n + '">Est. P&amp;L / lot (%)</th>' +
+    h += '<th class="s' + n + '">PE strike</th><th class="s' + n + '">P&amp;L / lot</th>' +
+         '<th class="s' + n + '">CE strike</th><th class="s' + n + '">P&amp;L / lot</th>' +
          '<th class="s' + n + ' sortable" data-sort="' + n + '" title="Click to sort by ' + n +
-         'σ total P&amp;L %">Total after charges (%)<span class="arrow">' + arrow + "</span></th>";
+         'σ total P&amp;L %">Total<span class="arrow">' + arrow + "</span></th>";
   });
   h += "</tr></thead><tbody>";
   if (!rows.length){
@@ -2761,166 +2748,211 @@ tr.ux-pinned{background:#fffbeb!important;box-shadow:inset 3px 0 0 #f59e0b}
 })();
 </script>
 
-<style id="sigma-apple">
-/* Apple-inspired redesign (Deepak, 31 Dec 2026): clarity, deference, depth.
-   Neutral ground, one accent, type carries hierarchy, whitespace groups
-   instead of borders. Visual only — no logic, IDs or storage keys touched. */
+<style id="sigma-v2">
+/* Sigma v2 (31 Dec 2026): designed product, not a skin. One slim bar,
+   one toolbar, table is the hero. Chrome disappears; type + whitespace
+   carry hierarchy; colour only where it means something. */
 :root{
-  --bg:#f5f5f7; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --line:rgba(0,0,0,.08);
-  --navy:#1d1d1f; --navy2:#424245; --accent:#0071e3;
-  --s1:#f7faff; --s1h:#eaf2fd; --s2:#fffdf4; --s2h:#faf0d7; --s3:#fff8fb; --s3h:#fbe7f0;
+  --bg:#fbfbfd; --card:#fff; --ink:#1d1d1f; --muted:#6e6e73; --faint:#86868b;
+  --line:rgba(0,0,0,.07); --navy:#1d1d1f; --navy2:#424245; --accent:#0071e3;
+  --s1:#fff; --s1h:#fff; --s2:#fff; --s2h:#fff; --s3:#fff; --s3h:#fff;
   --liq:#248a3d; --mid:#b25e09; --ill:#d70015;
-  --hi-bg:#e3f6e8; --hi:#1d7a35; --md-bg:#fdf3d7; --md:#8a6108; --lo-bg:#fde8e9; --lo:#b4232a;
+  --hi-bg:transparent; --hi:#1d7a35; --md-bg:transparent; --md:#8a6108;
+  --lo-bg:transparent; --lo:#b4232a;
+  --ease:cubic-bezier(.25,.1,.25,1);
 }
 body{background:var(--bg);color:var(--ink);
   font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,"Helvetica Neue",Arial,sans-serif;
-  letter-spacing:-.01em;-webkit-font-smoothing:antialiased}
-button,input,select{min-height:40px}
-button:active{transform:scale(.98)}
+  letter-spacing:-.01em;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+button,input,select{font:inherit}
+button:active{transform:scale(.985)}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+::selection{background:rgba(0,113,227,.18)}
 
-/* Header: quiet white, the name is the hierarchy */
-.banner{background:rgba(251,251,253,.82);color:var(--ink);padding:22px 28px 14px;
-  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
-.banner-main>div{font-size:32px!important;font-weight:700!important;letter-spacing:-.02em!important;margin-bottom:0!important}
-.banner-main svg{width:30px;height:30px;vertical-align:-5px!important;filter:grayscale(1) contrast(1.15);opacity:.9}
-.refresh-box{gap:6px}
-.last-updated{font-size:12.5px;color:var(--muted)}
-.last-updated b{color:var(--ink);font-weight:600}
-#refresh-btn{min-height:40px;padding:9px 22px;border-radius:999px;background:var(--accent);color:#fff;
-  font-size:15px;font-weight:600;box-shadow:none}
-#refresh-btn:hover{background:#0077ed}
-.refresh-hint{font-size:11.5px;color:#86868b}
-
-/* Tabs: iOS-style segmented control */
-.tabs{position:sticky;top:0;z-index:60;gap:14px;align-items:center;
-  padding:10px 28px;background:rgba(245,245,247,.82);
-  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px)}
-.tabs>button{border:0;background:transparent;border-radius:999px;padding:8px 18px;
-  font-size:15px;font-weight:600;color:var(--muted)}
+/* ── One slim bar: brand · tabs · updated/refresh ── */
+.banner{position:sticky;top:0;z-index:70;display:flex;align-items:center;gap:34px;
+  padding:0 28px;height:54px;background:rgba(251,251,253,.86);color:var(--ink);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line)}
+.brand{font-size:19px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+.tabs{display:flex;gap:26px;padding:0;align-items:center}
+.tabs>button{border:0;background:none;padding:6px 1px;font-size:14.5px;font-weight:500;
+  color:var(--muted);border-radius:0;position:relative;min-height:0;transition:color .2s var(--ease)}
 .tabs>button:hover{color:var(--ink)}
-.tabs>button.on{background:var(--ink);color:#fff}
+.tabs>button.on{color:var(--ink);font-weight:600;background:none}
+.tabs>button.on::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;
+  border-radius:2px;background:var(--ink)}
 .tabs .ux-kbd{display:none}
+.refresh-box{margin-left:auto;display:flex;flex-direction:row;align-items:center;gap:16px;text-align:right}
+.last-updated{font-size:12px;color:var(--faint);white-space:nowrap}
+.last-updated b{color:var(--muted);font-weight:600}
+#refresh-btn{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:6px 2px;
+  border:0;border-radius:0;background:none;color:var(--accent);font-size:14px;font-weight:600;
+  box-shadow:none;transition:color .2s var(--ease)}
+#refresh-btn:hover{background:none;color:#0077ed;text-decoration:underline;text-underline-offset:3px}
+#refresh-btn .refresh-icon{font-size:15px;font-weight:600}
+.refresh-hint{position:absolute;top:56px;right:28px;font-size:11.5px;color:var(--faint)}
+.refresh-hint:empty{display:none}
 
-/* Controls: one calm white card, spacing does the grouping */
-#tab-calc .bar{position:sticky;top:58px;z-index:55;margin:6px 20px 0;padding:18px 22px;
-  background:var(--card);border:0;border-radius:18px;box-shadow:0 1px 3px rgba(0,0,0,.05);
-  gap:16px 28px;align-items:flex-start}
-.ctl label{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted);margin-bottom:7px}
-.ctl input,.ctl select{border:1px solid transparent;border-radius:10px;padding:9px 13px;
-  font-size:15px;background:#f5f5f7;color:var(--ink)}
-.ctl input:focus,.ctl select:focus{outline:none;border-color:var(--accent);background:#fff;
-  box-shadow:0 0 0 3px rgba(0,113,227,.18)}
-#q{width:200px}#cap{width:150px;font-weight:600}
-.capfmt{color:var(--muted)}
-.chips{gap:6px}
-.chips button{border:0;background:#f5f5f7;border-radius:999px;padding:7px 14px;
-  font-size:13px;font-weight:600;color:var(--ink);min-height:34px}
-.chips button:hover{background:#e8e8ed}
-.chips button.on{background:var(--ink);color:#fff}
-.seg{display:inline-flex;background:#e8e8ed;border:0;border-radius:10px;padding:2px;overflow:visible}
-.seg button{border:0;background:transparent;border-radius:8px;padding:7px 16px;
-  font-size:14px;font-weight:600;color:var(--muted);min-height:34px}
+/* ── One toolbar row, no labels — placeholder + shape do the labelling ── */
+#tab-calc .bar{position:sticky;top:54px;z-index:60;display:flex;flex-wrap:wrap;align-items:center;
+  gap:10px 14px;padding:14px 28px 12px;background:rgba(251,251,253,.92);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  border-bottom:1px solid var(--line);box-shadow:none}
+.ctl{display:flex;align-items:center;gap:8px}
+.ctl input,.ctl select{border:1px solid transparent;border-radius:10px;padding:8px 12px;
+  font-size:14px;background:#f0f0f3;color:var(--ink);min-height:38px;
+  transition:background .2s var(--ease),box-shadow .2s var(--ease)}
+.ctl input:hover,.ctl select:hover{background:#e9e9ee}
+.ctl input:focus,.ctl select:focus{outline:none;background:#fff;box-shadow:0 0 0 3px rgba(0,113,227,.20)}
+#q{width:178px;text-transform:none}
+#q::placeholder{color:var(--faint)}
+.cap-ctl{position:relative}
+.cap-prefix{position:absolute;left:11px;color:var(--faint);font-size:14px;pointer-events:none}
+#cap{width:132px;padding-left:24px;font-weight:600}
+.capfmt{font-size:12.5px;color:var(--faint);margin:0;white-space:nowrap}
+.chips{display:inline-flex;gap:2px;margin:0}
+.chips button{border:0;background:none;border-radius:999px;padding:6px 10px;font-size:13px;
+  font-weight:500;color:var(--muted);min-height:32px;transition:all .2s var(--ease)}
+.chips button:hover{color:var(--ink);background:#f0f0f3}
+.chips button.on{background:var(--ink);color:#fff;font-weight:600}
+.seg{display:inline-flex;background:#ececf0;border:0;border-radius:10px;padding:2px;overflow:visible}
+.seg button{border:0;background:transparent;border-radius:8px;padding:6px 14px;font-size:13.5px;
+  font-weight:500;color:var(--muted);min-height:32px;transition:all .2s var(--ease)}
 .seg button:last-child{border-right:0}
 .seg button:hover{color:var(--ink)}
-.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.14)}
-.legend{font-size:12.5px;color:var(--muted);padding-top:26px}
-.count{font-size:13px;color:var(--muted);padding-top:24px}
-.count b{color:var(--ink)}
+.seg button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.13)}
+.toggle-btn{border:1px solid rgba(0,0,0,.14);background:none;border-radius:999px;padding:7px 15px;
+  font-size:13.5px;font-weight:500;color:var(--muted);min-height:36px;transition:all .2s var(--ease)}
+.toggle-btn:hover{color:var(--ink);border-color:rgba(0,0,0,.3)}
+.toggle-btn.on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+.expseg{margin-left:auto}
+.count{font-size:12.5px;color:var(--faint);padding:0;margin:0;text-align:right;max-width:none}
+.count b{color:var(--ink);font-weight:600}
+.count small{font-size:11.5px}
 
-/* Table: white, hairlines, numbers lead */
-.wrap{margin:16px 20px;background:var(--card);border:0;border-radius:18px;
-  box-shadow:0 1px 3px rgba(0,0,0,.05);max-height:calc(100vh - 250px)}
-table{font-size:13.5px}
-th,td{border-bottom:1px solid #f0f0f2;padding:10px 12px}
-thead th{background:#fbfbfd;color:var(--muted);font-size:11px;font-weight:600;letter-spacing:.03em}
-thead tr:nth-child(2) th{top:36px}
-td.stock,th.stock{background:#fff;box-shadow:none}
-thead th.stock{background:#fbfbfd}
-td.stock{font-weight:700;font-size:14px;letter-spacing:-.01em}
-tbody tr:hover td{filter:none;background:#f5f5f7}
-tbody tr:hover td.s1{background:#eef5fe}tbody tr:hover td.s2{background:#fdf6dd}tbody tr:hover td.s3{background:#fdeef5}
-small{color:#86868b;font-size:11.5px}
-.strike{font-weight:600;font-size:14px}
+/* ── Table is the hero: full width, no card, no tint blocks, no pills ── */
+.wrap{margin:0;background:#fff;border:0;border-radius:0;box-shadow:none;overflow:auto;
+  max-height:calc(100vh - 128px);padding:0 14px}
+table{font-size:13px}
+th,td{border-bottom:1px solid #f0f0f2;padding:10px 7px;vertical-align:top}
+thead th{background:rgba(255,255,255,.96);top:0;font-size:10.5px;font-weight:600;
+  letter-spacing:.06em;color:var(--faint);padding:12px 7px 4px;border-bottom:0}
+thead tr:nth-child(2) th{top:31px;padding:2px 7px 10px;border-bottom:1px solid var(--line)}
+thead th.s1,thead th.s2,thead th.s3{background:rgba(255,255,255,.96)}
+thead tr:first-child th.s1,thead tr:first-child th.s2,thead tr:first-child th.s3{
+  text-align:center;font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--ink);
+  text-transform:none}
+td.s1,td.s2,td.s3{background:#fff}
+/* whitespace + one hairline separate the sigma groups */
+td.s1:first-of-type,th.s1{border-left:0}
+tbody td.s2,tbody td.s3,thead th.s2,thead th.s3{border-left:1px solid #f4f4f6}
+tbody td.s2:first-of-type,tbody td.s3:first-of-type{padding-left:16px}
+thead tr:nth-child(2) th.s2:first-of-type,thead tr:nth-child(2) th.s3:first-of-type{padding-left:16px}
+th.sortable{color:var(--faint)}
+th.sortable:hover{color:var(--accent);text-decoration:none}
+td.stock,th.stock{background:#fff;box-shadow:none;padding-left:14px}
+thead th.stock{background:rgba(255,255,255,.96)}
+td.stock{font-weight:600;font-size:14px;letter-spacing:-.01em;min-width:112px;max-width:150px}
+tbody tr{transition:background .15s var(--ease)}
+tbody tr:hover td{background:#fafafc;filter:none}
+small{color:var(--faint);font-size:11.5px;line-height:1.55}
+.strike{font-weight:600;font-size:13.5px}
+.pnl{font-weight:500}
 .total b{font-size:15px;font-weight:700;letter-spacing:-.01em}
-.pct{padding:2px 9px;font-weight:600;font-size:11.5px}
-th.sortable{color:var(--accent)}
-tr.ux-pinned{background:#fff8e6!important;box-shadow:inset 3px 0 0 #f5a623}
-.ux-star{color:#d2d2d7}.ux-star.on{color:#f5a623}
-.empty{padding:56px 20px;color:var(--muted)}
+.pct{display:inline;padding:0;border-radius:0;background:transparent!important;
+  font-weight:700;font-size:13px;margin:0}
+.pct.hi{color:var(--hi)} .pct.md{color:var(--md)} .pct.lo{color:var(--lo)}
+.total .pct[title]{color:var(--faint);font-weight:600;font-size:12px}
+.ux-star{color:#d6d6da}
+tr.ux-pinned{background:#fffdf4!important;box-shadow:inset 3px 0 0 #f5c518}
+tr.ux-pinned td{background:#fffdf4!important}
+.empty{padding:64px 20px;color:var(--muted);font-size:15px}
+.foot{margin:26px 28px 40px;color:var(--faint);font-size:12.5px;line-height:1.75;max-width:820px}
+.foot b{color:var(--muted);font-weight:600}
 
-/* Book + Builder surfaces */
-.kpis{margin:16px 20px;gap:14px}
-.kpi{background:var(--card);border:0;border-radius:18px;padding:16px 20px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-.kpi .v{font-size:24px;font-weight:700;letter-spacing:-.02em}
-.kpi .l{font-size:12px;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:600}
-.dummy-wrap{margin:16px 20px;background:var(--card);border:0;border-radius:18px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-.dummy-wrap h2{margin:20px 22px 4px;font-size:19px;font-weight:700;letter-spacing:-.015em}
-.dummy-wrap p{margin:4px 22px 14px;color:var(--muted);font-size:13.5px}
-#tab-builder{background:transparent;padding:6px 8px}
-.op-card,.panel,#deploy-panel{background:var(--card);border:0;border-radius:18px;
-  box-shadow:0 1px 3px rgba(0,0,0,.05);padding:18px 20px}
-.panel h2,#deploy-panel h3{font-size:19px;font-weight:700;letter-spacing:-.015em;color:var(--ink)}
-.op-row label,.brow label{font-size:12px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted)}
-.op-row select,.op-row input,.brow input,.brow select,.legrow select,.legrow input{
-  border:1px solid transparent;border-bottom:1px solid transparent;border-radius:10px;
-  background:#f5f5f7;color:var(--ink);padding:8px 12px}
-.op-row select:focus,.op-row input:focus,.brow input:focus,.brow select:focus{
-  outline:none;border-color:var(--accent);background:#fff;box-shadow:0 0 0 3px rgba(0,113,227,.18)}
-.btn{border:0;background:#f5f5f7;border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink)}
-.btn:hover{background:#e8e8ed}
+/* ── Sigma Book: numbers first, no boxes ── */
+.kpis{display:flex;flex-wrap:wrap;gap:14px 44px;margin:30px 28px 8px}
+.kpi{background:none;border:0;border-radius:0;padding:0;min-width:0}
+.kpi .v{font-size:30px;font-weight:700;letter-spacing:-.025em;line-height:1.15}
+.kpi .l{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted);margin-top:2px}
+.dummy-wrap{margin:26px 28px 0;background:none;border:0;border-radius:0;overflow:auto}
+.dummy-wrap h2{margin:0 0 2px;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.dummy-wrap p{margin:0 0 10px;color:var(--muted);font-size:13px;max-width:820px;line-height:1.6}
+.dummy-wrap table{background:#fff}
+#export-csv,#export-xls{border:0!important;background:#f0f0f3!important;border-radius:999px!important;
+  padding:8px 18px!important;font-weight:600!important;color:var(--ink)!important;font-size:13.5px}
+#export-csv:hover,#export-xls:hover{background:#e4e4ea!important}
+
+/* ── Builder: same language, hairlines not cards ── */
+#tab-builder{background:var(--bg);padding:22px 28px}
+.op-card,.panel{background:#fff;border:0;border-radius:16px;padding:20px 22px;margin-bottom:16px;
+  box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.panel h2,.op-card h2{font-size:17px;font-weight:700;letter-spacing:-.02em}
+.builder{margin:0;gap:16px}
+.brow label,.op-row label{font-size:12px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.brow input,.brow select{border:1px solid transparent;border-radius:10px;background:#f0f0f3;padding:8px 12px}
+.brow input:focus,.brow select:focus{outline:none;background:#fff;box-shadow:0 0 0 3px rgba(0,113,227,.20)}
+.op-row select,.op-row input{border-bottom:1px solid rgba(0,0,0,.18);color:var(--ink)}
+.btn{border:0;background:#f0f0f3;border-radius:999px;padding:9px 18px;font-weight:600;color:var(--ink);
+  transition:background .2s var(--ease)}
+.btn:hover{background:#e4e4ea}
 .btn.primary{background:var(--accent);color:#fff}
 .btn.primary:hover{background:#0077ed}
 .btn.on{background:var(--ink);color:#fff}
-.stat{background:#f5f5f7;border:0;border-radius:14px;padding:11px 15px}
-.stat .l{font-size:11.5px;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:600}
+.stat{background:#f7f7f9;border:0;border-radius:12px;padding:11px 15px}
+.stat .l{font-size:11.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
 .stat .v{font-size:17px;font-weight:700;letter-spacing:-.01em}
-.dep-card{border:0;background:#fbfbfd;border-radius:14px;padding:14px 16px}
-.dep-pnl{font-weight:700;letter-spacing:-.02em}
-.dep-leg{color:var(--muted)}
-.legrow .del{background:var(--lo-bg);color:var(--lo);border-radius:10px}
-.chip{background:#f5f5f7}
-#export-csv,#export-xls{border:0!important;background:#f5f5f7!important;border-radius:999px!important;
-  padding:9px 18px!important;font-weight:600!important;color:var(--ink)!important}
-.foot{margin:4px 28px 32px;color:#86868b;font-size:12.5px;line-height:1.7;max-width:980px}
-.foot b{color:var(--muted)}
-#ux-toast{background:rgba(29,29,31,.92);box-shadow:0 8px 28px rgba(0,0,0,.18)}
-#ux-top{border:0;box-shadow:0 4px 18px rgba(0,0,0,.14);color:var(--ink)}
+.dep-card{border:0;background:#f7f7f9;border-radius:14px;padding:14px 16px}
+.chip{background:#f7f7f9}
+.legrow select,.legrow input{border:1px solid transparent;border-radius:9px;background:#f0f0f3}
+.legrow .del{background:#fde8e9;color:var(--lo);border-radius:9px}
 
-/* Login gate: one calm card on the neutral ground */
-#gate{background:var(--bg);padding:24px}
-.gate-card{border-radius:20px;padding:38px 34px 32px;max-width:380px;
-  box-shadow:0 12px 40px rgba(0,0,0,.10)}
-.gate-card h1{font-size:30px;font-weight:700;letter-spacing:-.02em;color:var(--ink);margin-bottom:8px}
-.gate-card p{font-size:14.5px;color:var(--muted);line-height:1.55;margin-bottom:24px}
-.gate-card label{font-size:12.5px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--muted)}
-.gate-card input{border:1px solid transparent;border-radius:12px;padding:12px 14px;background:#f5f5f7}
-.gate-card input:focus{outline:none;border-color:var(--accent);background:#fff;
-  box-shadow:0 0 0 3px rgba(0,113,227,.18)}
-.gate-card button{margin-top:20px;border-radius:999px;padding:13px;background:var(--accent);
-  font-size:16px;font-weight:600}
+/* ── Login: just the form, centred, on white ── */
+#gate{background:#fff;padding:24px}
+.gate-card{background:none;border-radius:0;padding:0;width:100%;max-width:330px;box-shadow:none}
+.gate-card h1{font-size:34px;font-weight:700;letter-spacing:-.025em;color:var(--ink);margin:0 0 8px}
+.gate-card p{font-size:14.5px;color:var(--muted);line-height:1.55;margin:0 0 30px}
+.gate-card label{font-size:12.5px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--muted)}
+.gate-card input{border:1px solid transparent;border-radius:12px;padding:13px 15px;font-size:16px;background:#f0f0f3}
+.gate-card input:focus{outline:none;background:#fff;box-shadow:0 0 0 3px rgba(0,113,227,.20)}
+.gate-card button{margin-top:22px;border-radius:999px;padding:14px;background:var(--accent);
+  font-size:16px;font-weight:600;transition:background .2s var(--ease)}
 .gate-card button:hover{background:#0077ed}
 .gate-err{border-radius:12px;font-weight:500}
 
+#ux-toast{background:rgba(29,29,31,.92);box-shadow:0 8px 28px rgba(0,0,0,.18)}
+#ux-top{border:0;box-shadow:0 4px 18px rgba(0,0,0,.14);color:var(--ink)}
+#ux-fresh{background:#e3f6e8;color:#1d7a35}
+#ux-fresh.amber{background:#fdf3d7;color:#8a6108}
+#ux-fresh.red{background:#fde8e9;color:#b4232a}
+
 @media (max-width:760px){
-  .banner{padding:18px 18px 10px}
-  .banner-main>div{font-size:27px!important}
-  .tabs{padding:8px 14px;gap:6px}
-  .tabs>button{padding:8px 13px;font-size:14px}
-  #expseg{width:100%}
-  .refresh-box{width:100%;align-items:stretch}
-  #tab-calc .bar{top:104px;margin:6px 12px 0;padding:16px;border-radius:16px;gap:14px 18px}
-  .legend{display:none}
-  .count{padding-top:4px}
-  .cards{margin:14px 12px}
-  .card{background:var(--card);border:0;border-radius:18px;padding:16px;margin-bottom:12px;
-    box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .banner{gap:18px;padding:0 16px;height:52px}
+  .brand{font-size:17px}
+  .tabs{gap:16px}
+  .tabs>button{font-size:13.5px}
+  .last-updated{display:none}
+  .refresh-hint{right:16px;top:54px}
+  #tab-calc .bar{top:52px;padding:12px 16px;gap:10px}
+  #q{width:150px}
+  .expseg{margin-left:0}
+  .count{width:100%;text-align:left}
+  .wrap{display:none}
+  .cards{display:block;margin:0;padding:14px 16px;background:#fff}
+  .card{background:#fff;border:0;border-bottom:1px solid #f0f0f2;border-radius:0;
+    padding:18px 2px;margin:0;box-shadow:none}
   .card .sym{font-weight:700;font-size:17px;letter-spacing:-.01em}
-  .leg{border-radius:14px;padding:11px 12px}
-  .card .tot{border-top:1px solid #f0f0f2}
-  .kpis,.dummy-wrap{margin:14px 12px}
-  .foot{margin:4px 18px 28px}
+  .leg{border-radius:12px;padding:11px 12px;background:#f7f7f9}
+  .leg.s1,.leg.s2,.leg.s3{background:#f7f7f9}
+  .card .tot{border-top:0}
+  .kpis{margin:24px 16px 4px;gap:16px 30px}
+  .kpi .v{font-size:24px}
+  .dummy-wrap{margin:22px 16px 0}
+  #tab-builder{padding:16px}
+  .foot{margin:22px 16px 32px}
 }
+
 </style>
 </body>
 </html>
