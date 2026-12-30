@@ -931,6 +931,7 @@ function showTab(which){
   document.getElementById("tabbtn-builder").classList.toggle("on",which==="builder");
   if(which==="dummy") renderDummy();
   if(which==="builder"){ initBuilder(); requestAnimationFrame(function(){drawBuilder();}); setTimeout(drawBuilder,120); }
+  if(which==="calc"){ try{render();}catch(e){} window.scrollTo(0,0); }
 }
 function tradeRows(){
   var rows=[["Stock","Cycle","Status","Entry Date","Entry Time","Exit Date","Exit Time","Expiry","PE Strike","CE Strike","PE Prem","CE Prem","Entry Prem","Exit/Current Prem","Lot Size","Lots","Margin","Charges","Net P&L / MTM","Exit Reason"]];
@@ -3150,6 +3151,10 @@ td.stock{font-size:var(--f-body);font-weight:700;letter-spacing:-.01em}
   .chips{margin-top:8px}
   .legend,.count{line-height:1.4}
 }
+</style>
+<style id="sigma-tabfix">
+#tab-calc[hidden],#tab-dummy[hidden],#tab-builder[hidden]{display:none!important}
+#tab-calc,#tab-dummy,#tab-builder{animation:none!important}
 </style>
 </body>
 </html>
