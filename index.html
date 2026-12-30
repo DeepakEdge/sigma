@@ -52,7 +52,7 @@
 
   /* Controls */
   .bar{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);
-    padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;
+    padding:12px 20px;display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-start;
     box-shadow:0 1px 6px rgba(15,35,55,.06)}
   .ctl label{display:block;font-size:11.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
   .ctl input,.ctl select{border:1px solid #cbd5e1;border-radius:9px;padding:8px 11px;font-size:15px;background:#fff;color:var(--ink)}
@@ -237,18 +237,14 @@
   </div>
   <div class="ctl">
     <label for="cap">Capital to deploy (₹)</label>
-    <input id="cap" type="number" value="1000000" min="0" step="50000" inputmode="numeric">
+    <input id="cap" type="number" value="2000000" min="0" step="50000" inputmode="numeric">
     <span class="capfmt" id="capfmt"></span>
     <span class="chips" id="chips">
       <button type="button" data-cap="500000">₹5L</button>
       <button type="button" data-cap="1000000">₹10L</button>
-      <button type="button" data-cap="2500000">₹25L</button>
+      <button type="button" data-cap="2000000">₹20L</button>
       <button type="button" data-cap="5000000">₹50L</button>
     </span>
-  </div>
-  <div class="ctl">
-    <label for="buf">Use up to</label>
-    <select id="buf" title="Keep the rest free for margin increases"><option value="60">60% of capital</option><option value="80">80%</option><option value="100">100%</option></select>
   </div>
   <div class="ctl">
     <label>Sigma view</label>
@@ -260,28 +256,32 @@
     </span>
   </div>
   <div class="ctl">
-    <label for="sortsel">Sort by total P&amp;L % (1-lot margin)</label>
-    <select id="sortsel">
-      <option value="">Default order</option>
-      <option value="1">1σ total % (1-lot)</option>
-      <option value="2">2σ total % (1-lot)</option>
-      <option value="3">3σ total % (1-lot)</option>
-      <option value="day">2σ % per day, after charges</option>
-      <option value="score">Sigma Score (2σ)</option>
-    </select>
-  </div>
-  <div class="ctl">
     <label>Sigma Book filter</label>
     <span class="seg"><button type="button" id="eligible-btn">Eligible only</button></span>
   </div>
   <div class="ctl">
-    <label>Index filter</label>
-    <span class="seg" id="idxseg">
-      <button type="button" data-idx="" class="on">All</button>
-      <button type="button" data-idx="n50">Nifty 50</button>
-      <button type="button" data-idx="n100">Nifty 100</button>
-      <button type="button" data-idx="nmid150">Midcap 150</button>
-    </span>
+    <label for="idxsel">Index filter</label>
+    <select id="idxsel">
+      <option value="">All stocks</option>
+      <option value="n50">Nifty 50</option>
+      <option value="nnext50">Nifty Next 50</option>
+      <option value="n100">Nifty 100</option>
+      <option value="n200">Nifty 200</option>
+      <option value="n500">Nifty 500</option>
+      <option value="nmid100">Nifty Midcap 100</option>
+      <option value="nmid150">Nifty Midcap 150</option>
+      <option value="nsmall250">Nifty Smallcap 250</option>
+      <option value="nbank">Nifty Bank</option>
+      <option value="nfin">Nifty Financial Services</option>
+      <option value="nit">Nifty IT</option>
+      <option value="nauto">Nifty Auto</option>
+      <option value="npharma">Nifty Pharma</option>
+      <option value="nfmcg">Nifty FMCG</option>
+      <option value="nmetal">Nifty Metal</option>
+      <option value="nenergy">Nifty Energy</option>
+      <option value="nrealty">Nifty Realty</option>
+      <option value="npsubank">Nifty PSU Bank</option>
+    </select>
   </div>
   <div class="legend">Strike liquidity (volume / OI):
     <span class="dot liq">●</span> liquid&nbsp;
@@ -297,7 +297,7 @@
 <p class="foot">
   <b>How to read:</b> each sigma block is a short strangle — sell the CE strike above spot and the PE strike below it.
   Per-leg Est. P&amp;L is for <b>1 lot</b> (lot size × premium; vol-0 or spread>25% legs priced at bid, so P&L may be below premium × lot), with the % of that leg's own margin in brackets.
-  The Total column sizes lots so the combined CE+PE margin fits the share of capital you allow, and shows what is left
+  The Total column sizes lots so the combined CE+PE margin fits your capital, and shows what is left
   after brokerage, STT, exchange charges and GST if both legs expire worthless. The σ beside each strike is its real distance.
   "10% gap" is the loss per lot if the stock opens 10% away from today's price.
   Selling options carries theoretically unlimited risk on the CE leg; a small premium can turn into a large loss on a gap move. Stock options settle by delivery. For learning and personal use; not investment advice.
@@ -579,7 +579,7 @@ function fees(sell,buy,orders,sym){var r=(PAYLOAD&&PAYLOAD.rates)||RATES0,tn=sel
   return br+tx+se+r.stt_sell*sell+r.stamp_buy*buy+r.gst*(br+tx+se);}
 function legsUsed(s){return (s.CE.pnl!=null?1:0)+(s.PE.pnl!=null?1:0);}
 function single(s){return legsUsed(s)===1;}
-function buffer(){var e=document.getElementById("buf");return e?+e.value/100:1;}
+function buffer(){return 1;} /* full capital deployed (Deepak, 31 Dec: no % cap) */
 function gapLoss(r,s,pct){var up=s.CE.pnl!=null?Math.max(0,r.spot*(1+pct/100)-s.CE.strike):0,dn=s.PE.pnl!=null?Math.max(0,s.PE.strike-r.spot*(1-pct/100)):0;
   return Math.max(Math.max(up,dn)*r.lot-s.total_pnl,0);}
 function net1(r,s){ /* one lot, both legs expire worthless, after charges */
@@ -763,10 +763,8 @@ function render(){
   for (var j = 0; j < segBtns.length; j++){
     segBtns[j].classList.toggle("on", segBtns[j].getAttribute("data-view") === view);
   }
-  var idxBtns = document.querySelectorAll("#idxseg button");
-  for (var k = 0; k < idxBtns.length; k++){
-    idxBtns[k].classList.toggle("on", idxBtns[k].getAttribute("data-idx") === idxFilter);
-  }
+  var idxSel = document.getElementById("idxsel");
+  if (idxSel && idxSel.value !== idxFilter) idxSel.value = idxFilter;
   var rows = currentRows();
   var P0=PAYLOAD||{},td=istNow().toISOString().slice(0,10),unk=[P0.banFor>=td?"":"ban list",P0.eventsChecked===td?"":"results dates"].filter(Boolean);
   var note=unk.length&&DATA.length?'<br><span class="ill">⚠ '+unk.join(" and ")+' not checked today</span>':"";
@@ -781,30 +779,20 @@ function render(){
 function setSort(n, toggle){
   if (toggle && sortSigma === n) sortDir = -sortDir;
   else { sortSigma = n; sortDir = -1; }
-  document.getElementById("sortsel").value = String(n);
   render();
 }
 
 document.getElementById("q").addEventListener("input", render);
 document.getElementById("cap").addEventListener("input", render);
-document.getElementById("buf").addEventListener("change", render);
-document.getElementById("sortsel").addEventListener("change", function(){
-  if (!this.value){ sortSigma = null; render(); }
-  else if (this.value === "score" || this.value === "day"){ sortSigma = this.value; sortDir = -1; render(); }
-  else setSort(+this.value, false);
-});
 document.getElementById("eligible-btn").addEventListener("click", function(){
   eligibleOnly = !eligibleOnly;
   this.classList.toggle("on", eligibleOnly);
   render();
 });
-var idxBtns0 = document.querySelectorAll("#idxseg button");
-for (var i2 = 0; i2 < idxBtns0.length; i2++){
-  idxBtns0[i2].addEventListener("click", function(){
-    idxFilter = this.getAttribute("data-idx");
-    render();
-  });
-}
+document.getElementById("idxsel").addEventListener("change", function(){
+  idxFilter = this.value;
+  render();
+});
 var chipBtns = document.querySelectorAll("#chips button");
 for (var i = 0; i < chipBtns.length; i++){
   chipBtns[i].addEventListener("click", function(){
@@ -816,6 +804,8 @@ var segBtns = document.querySelectorAll("#seg button");
 for (var j = 0; j < segBtns.length; j++){
   segBtns[j].addEventListener("click", function(){
     view = this.getAttribute("data-view");
+    /* clicking a sigma view sorts by that sigma, highest first; All = default order */
+    if (view === "all"){ sortSigma = null; } else { sortSigma = +view; sortDir = -1; }
     render();
   });
 }
@@ -2245,11 +2235,6 @@ loadData(); loadTrades();
       if (typeof s.cap === "string" && /^\d+(\.\d+)?$/.test(s.cap)){
         document.getElementById("cap").value = s.cap;
       }
-      if (s.sort === "1" || s.sort === "2" || s.sort === "3" || s.sort === "day" || s.sort === "score"){
-        var sortSel = document.getElementById("sortsel");
-        sortSel.value = s.sort;
-        sortSel.dispatchEvent(new Event("change", {bubbles:true}));
-      }
       var restoredView = false;
       if (s.view === "all" || s.view === "1" || s.view === "2" || s.view === "3"){
         var segBtns = document.querySelectorAll("#seg button");
@@ -2285,7 +2270,6 @@ loadData(); loadTrades();
       sessionStorage.setItem(STATE_KEY, JSON.stringify({
         q: document.getElementById("q").value,
         cap: document.getElementById("cap").value,
-        sort: document.getElementById("sortsel").value,
         view: onSeg ? onSeg.getAttribute("data-view") : "all",
         wrapTop: wrap ? wrap.scrollTop : 0,
         wrapLeft: wrap ? wrap.scrollLeft : 0,
