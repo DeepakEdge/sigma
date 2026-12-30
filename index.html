@@ -842,7 +842,8 @@ function paintFreshness(){
   else{tag="Last close";bg="#f59e0b";}
   var im=istNow().getUTCHours()*60+istNow().getUTCMinutes();
   if(fnoOpen()&&im>=915&&tag==="Live"){pill="cash closing auction: stock prices are frozen";cls="amber";}
-  a.innerHTML=esc(lb.replace(/ \((live|market closed[^)]*)\)/,""))+'<span class="tag" style="background:'+bg+';color:#052e12">'+tag+"</span>"+
+  /* timestamp lives once, top-right (Last updated); here only the freshness tag */
+  a.innerHTML='<span class="tag" style="background:'+bg+';color:#052e12;margin-left:0">'+tag+"</span>"+
     (pill?'<span id="ux-fresh" class="'+cls+'">'+pill+"</span>":"");
 }
 setInterval(paintFreshness,30000);
