@@ -544,7 +544,7 @@ function detail(r, cap){ /* everything about one stock, same block on every scre
       "</tbody></table><dl>"+(why(s)?'<dt>Total</dt><dd><span class="none">'+why(s)+"</span></dd>":
       "<dt>Your capital</dt><dd><b>"+inr(t.tp)+"</b> after charges<small>"+t.lots+(t.lots===1?" lot":" lots")+", margin "+inr(t.deployed)+" of "+inr(cap)+"</small></dd>"+
       "<dt>1 lot</dt><dd>"+inr(s.total_pnl)+" ("+(s.total_pct==null?"—":s.total_pct+"%")+"), margin "+inr(s.total_margin)+(nt?"<small>after charges "+inr(nt.net)+" · "+nt.day.toFixed(3)+"% a day</small>":"")+"</dd>"+
-      '<dt>10% gap</dt><dd class="ill">'+gapText(r,s)+"</dd>"+
+      '<dt>10% gap</dt><dd '+(gapLoss(r,s,10)>0?'class="ill"':'')+'>'+gapText(r,s)+"</dd>"+
       (s.score!=null?"<dt>Sigma Score</dt><dd>"+s.score+"<small>return "+s.score_parts.roc+"/40 · IV "+s.score_parts.iv+"/25 · spread "+s.score_parts.spread+"/20 · liquidity "+s.score_parts.liq+"/15</small></dd>":""))+"</dl></section>";
   });
   return h+'<section class="d"><h3>'+esc(r.sym)+"</h3><dl><dt>Expiry</dt><dd>"+expiryFmt(r.expiry)+", "+r.dte+(r.dte===1?" day":" days")+" left</dd>"+
@@ -582,7 +582,7 @@ function renderTable(rows, cap){
       h+="<td>"+inr(s.total_pnl)+"<small>"+(s.total_pct==null?"—":s.total_pct+"% of margin")+"</small></td>"+
         "<td><b>"+inr(t.tp)+"</b><small>"+pctPill(t.roc)+" "+(oneLeg(s)||"on capital")+"</small></td>"+
         '<td class="c-m">'+t.lots+(t.lots===1?" lot":" lots")+"<small>"+short(t.deployed)+"</small></td>"+
-        '<td class="ill">'+gapText(r,s).replace(" / lot","<small>a lot</small>")+"</td>"+
+        '<td '+(gapLoss(r,s,10)>0?'class="ill"':'')+'>'+gapText(r,s).replace(" / lot","<small>a lot</small>")+"</td>"+
         '<td class="c-s">'+(s.score!=null?s.score:"—")+"</td>";
     });
     h+='<td class="act">'+toggleBtn(r)+"</td></tr>";
@@ -600,7 +600,7 @@ function renderCards(rows, cap){
       var k='<span class="k">'+(all?"<em>"+n+"σ</em> ":"")+strikeTxt(s.PE)+" <i>PE</i> · "+strikeTxt(s.CE)+" <i>CE</i></span>";
       var v=x?'<span class="none">'+x+"</span>":"<b>"+inr(t.tp)+"</b> "+pctPill(t.roc,"on your capital");
       g+='<div class="ln">'+k+'<span class="v">'+v+"</span></div>";
-      if(!all&&!x) g+='<div class="ln sub"><span>'+(oneLeg(s)||"1 lot "+inr(s.total_pnl)+" · "+t.lots+(t.lots===1?" lot":" lots"))+'</span><span class="ill">10% gap '+gapText(r,s).replace(" / lot","")+"</span></div>";
+      if(!all&&!x) g+='<div class="ln sub"><span>'+(oneLeg(s)||"1 lot "+inr(s.total_pnl)+" · "+t.lots+(t.lots===1?" lot":" lots"))+'</span><span '+(gapLoss(r,s,10)>0?'class="ill"':'')+'>10% gap '+gapText(r,s).replace(" / lot","")+"</span></div>";
     });
     h+='<article class="it'+(PINS.indexOf(r.sym)>=0?" pin":"")+(OPEN[r.sym]?" open":"")+'" data-row="'+esc(r.sym)+'"><div class="hd">'+nameCell(r)+'<span class="sub">'+num(r.spot,2)+" · IV "+r.atm_iv+"% · "+r.dte+"d</span>"+toggleBtn(r)+"</div>"+
       (tags(r)?'<div class="tg">'+tags(r)+"</div>":"")+g+(OPEN[r.sym]?'<div class="ds">'+detail(r,cap)+"</div>":"")+"</article>";
